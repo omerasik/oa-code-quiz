@@ -1,39 +1,104 @@
-import React from 'react';
-import { View, Text, StyleSheet, FlatList, ActivityIndicator, Image, RefreshControl } from 'react-native';
+import React, { useState } from 'react';
+import { View, Text, StyleSheet, FlatList, ActivityIndicator, Image, RefreshControl, Pressable, ScrollView } from 'react-native';
 import { theme } from '../style/theme';
 import { supabase } from '../core/network/supabase/client';
-import { Profile } from '../core/modules/database/types';
+import { Profile, Subject } from '../core/modules/database/types';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useQuery } from '@tanstack/react-query';
 import { Ionicons } from '@expo/vector-icons';
 
+type LeaderboardEntry = {
+    user_id: string;
+    full_name: string;
+    avatar_url: string | null;
+    total_score: number;
+};
+
 export default function LeaderboardScreen() {
-    const { data: leaders, isLoading, refetch } = useQuery({
-        queryKey: ['leaderboard'],
+    const [selectedSubject, setSelectedSubject] = useState<number | null>(null);
+
+    const { data: subjects } = useQuery({
+        queryKey: ['subjects'],
         queryFn: async () => {
             const { data, error } = await supabase
-                .from('profiles')
+                .from('subjects')
                 .select('*')
-                .order('total_score', { ascending: false })
-                .limit(10);
-
+                .order('id');
             if (error) throw error;
-            return data as Profile[];
+            return data as Subject[];
         },
     });
 
-    const renderItem = ({ item, index }: { item: Profile; index: number }) => {
+    const { data: leaders, isLoading, refetch } = useQuery({
+        queryKey: ['leaderboard', selectedSubject],
+        queryFn: async () => {
+            if (selectedSubject) {
+                const { data, error } = await supabase
+                    .from('user_quiz_attempts')
+                    .select(`
+                        user_id,
+                        score,
+                        quizzes!inner(subject_id)
+                    `)
+                    .eq('quizzes.subject_id', selectedSubject)
+                    .eq('is_completed', true);
+
+                if (error) throw error;
+
+                const userScores: Record<string, number> = {};
+                data?.forEach((attempt: any) => {
+                    userScores[attempt.user_id] = (userScores[attempt.user_id] || 0) + attempt.score;
+                });
+
+                const userIds = Object.keys(userScores);
+                if (userIds.length === 0) return [];
+
+                const { data: profiles } = await supabase
+                    .from('profiles')
+                    .select('id, full_name, avatar_url')
+                    .in('id', userIds);
+
+                const result: LeaderboardEntry[] = userIds.map(userId => {
+                    const profile = profiles?.find((p: any) => p.id === userId);
+                    return {
+                        user_id: userId,
+                        full_name: profile?.full_name || 'Anoniem',
+                        avatar_url: profile?.avatar_url || null,
+                        total_score: userScores[userId],
+                    };
+                });
+
+                return result.sort((a, b) => b.total_score - a.total_score).slice(0, 10);
+            } else {
+                const { data, error } = await supabase
+                    .from('profiles')
+                    .select('id, full_name, avatar_url, total_score')
+                    .order('total_score', { ascending: false })
+                    .limit(10);
+
+                if (error) throw error;
+                return (data || []).map((p: any) => ({
+                    user_id: p.id,
+                    full_name: p.full_name || 'Anoniem',
+                    avatar_url: p.avatar_url,
+                    total_score: p.total_score || 0,
+                }));
+            }
+        },
+    });
+
+    const renderItem = ({ item, index }: { item: LeaderboardEntry; index: number }) => {
         let iconColor: string = theme.colors.textSecondary;
         let iconName = 'ribbon-outline';
 
         if (index === 0) {
-            iconColor = '#FFD700'; // Gold
+            iconColor = '#FFD700';
             iconName = 'trophy';
         } else if (index === 1) {
-            iconColor = '#C0C0C0'; // Silver
+            iconColor = '#C0C0C0';
             iconName = 'trophy';
         } else if (index === 2) {
-            iconColor = '#CD7F32'; // Bronze
+            iconColor = '#CD7F32';
             iconName = 'trophy';
         }
 
@@ -50,37 +115,55 @@ export default function LeaderboardScreen() {
                 />
 
                 <View style={styles.info}>
-                    <Text style={styles.name}>{item.full_name || item.username || 'Anoniem'}</Text>
+                    <Text style={styles.name}>{item.full_name}</Text>
                 </View>
 
                 <View style={styles.scoreContainer}>
-                    <Text style={styles.score}>{item.total_score || 0}</Text>
+                    <Text style={styles.score}>{item.total_score}</Text>
                     <Text style={styles.pts}>pts</Text>
                 </View>
             </View>
         );
     };
 
-    if (isLoading) {
-        return (
-            <View style={styles.center}>
-                <ActivityIndicator size="large" color={theme.colors.primary} />
-            </View>
-        );
-    }
-
     return (
         <SafeAreaView style={styles.container}>
             <Text style={styles.title}>Leaderboard 🏆</Text>
 
-            <FlatList
-                data={leaders}
-                keyExtractor={(item) => item.id}
-                renderItem={renderItem}
-                contentContainerStyle={styles.listContent}
-                refreshControl={<RefreshControl refreshing={isLoading} onRefresh={refetch} />}
-                ListEmptyComponent={<Text style={styles.empty}>Nog geen scores beschikbaar.</Text>}
-            />
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filterContainer}>
+                <Pressable
+                    style={[styles.filterButton, !selectedSubject && styles.filterButtonActive]}
+                    onPress={() => setSelectedSubject(null)}
+                >
+                    <Text style={[styles.filterText, !selectedSubject && styles.filterTextActive]}>Alle</Text>
+                </Pressable>
+                {subjects?.map((subject) => (
+                    <Pressable
+                        key={subject.id}
+                        style={[styles.filterButton, selectedSubject === subject.id && styles.filterButtonActive]}
+                        onPress={() => setSelectedSubject(subject.id)}
+                    >
+                        <Text style={[styles.filterText, selectedSubject === subject.id && styles.filterTextActive]}>
+                            {subject.name}
+                        </Text>
+                    </Pressable>
+                ))}
+            </ScrollView>
+
+            {isLoading ? (
+                <View style={styles.center}>
+                    <ActivityIndicator size="large" color={theme.colors.primary} />
+                </View>
+            ) : (
+                <FlatList
+                    data={leaders}
+                    keyExtractor={(item) => item.user_id}
+                    renderItem={renderItem}
+                    contentContainerStyle={styles.listContent}
+                    refreshControl={<RefreshControl refreshing={isLoading} onRefresh={refetch} />}
+                    ListEmptyComponent={<Text style={styles.empty}>Nog geen scores voor dit vak.</Text>}
+                />
+            )}
         </SafeAreaView>
     );
 }
@@ -100,6 +183,32 @@ const styles = StyleSheet.create({
         textAlign: 'center',
         marginVertical: theme.spacing.m,
         color: theme.colors.primary,
+    },
+    filterContainer: {
+        paddingHorizontal: theme.spacing.m,
+        marginBottom: theme.spacing.m,
+        maxHeight: 50,
+    },
+    filterButton: {
+        paddingHorizontal: theme.spacing.m,
+        paddingVertical: theme.spacing.s,
+        borderRadius: theme.borderRadius.xl,
+        backgroundColor: theme.colors.card,
+        marginRight: theme.spacing.s,
+        borderWidth: 1,
+        borderColor: theme.colors.border,
+    },
+    filterButtonActive: {
+        backgroundColor: theme.colors.primary,
+        borderColor: theme.colors.primary,
+    },
+    filterText: {
+        fontSize: 14,
+        color: theme.colors.text,
+    },
+    filterTextActive: {
+        color: '#ffffff',
+        fontWeight: '600',
     },
     listContent: {
         padding: theme.spacing.l,
