@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, Alert, ScrollView } from 'react-native';
+import { View, Text, StyleSheet, Alert, ScrollView, Pressable, Platform } from 'react-native';
 import { useForm, Controller } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -10,9 +10,13 @@ import Input from '../components/design/Input';
 import AvatarUpload from '../components/design/AvatarUpload';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { decode } from 'base64-arraybuffer';
+import DateTimePicker from '@react-native-community/datetimepicker';
 
 const registerSchema = z.object({
-    fullName: z.string().min(2, 'Volledige naam is verplicht'),
+    firstName: z.string().min(2, 'Voornaam is verplicht'),
+    lastName: z.string().min(2, 'Achternaam is verplicht'),
+    nickname: z.string().min(2, 'Nickname is verplicht'),
+    birthDate: z.date({ message: 'Geboortedatum is verplicht' }),
     email: z.string().email('Ongeldig email adres'),
     password: z.string().min(6, 'Wachtwoord moet minimaal 6 tekens zijn'),
     confirmPassword: z.string(),
@@ -26,10 +30,16 @@ type RegisterFormData = z.infer<typeof registerSchema>;
 export default function RegisterScreen({ navigation }: any) {
     const [loading, setLoading] = useState(false);
     const [avatarBase64, setAvatarBase64] = useState<string | null>(null);
+    const [showDatePicker, setShowDatePicker] = useState(false);
 
-    const { control, handleSubmit, formState: { errors } } = useForm<RegisterFormData>({
+    const { control, handleSubmit, formState: { errors }, setValue, watch } = useForm<RegisterFormData>({
         resolver: zodResolver(registerSchema),
+        defaultValues: {
+            birthDate: new Date(2000, 0, 1),
+        },
     });
+
+    const birthDate = watch('birthDate');
 
     const uploadAvatar = async (userId: string) => {
         if (!avatarBase64) return null;
@@ -51,20 +61,25 @@ export default function RegisterScreen({ navigation }: any) {
 
             return publicUrlData.publicUrl;
         } catch (error) {
-            console.error('Avatar upload error:', error);
-            return null;
+                        return null;
         }
     };
 
     const onRegister = async (data: RegisterFormData) => {
         setLoading(true);
         try {
+            const fullName = `${data.firstName} ${data.lastName}`;
+
             const { data: authData, error: authError } = await supabase.auth.signUp({
                 email: data.email,
                 password: data.password,
                 options: {
                     data: {
-                        full_name: data.fullName,
+                        full_name: fullName,
+                        first_name: data.firstName,
+                        last_name: data.lastName,
+                        nickname: data.nickname,
+                        birth_date: data.birthDate.toISOString().split('T')[0],
                     },
                 },
             });
@@ -103,17 +118,76 @@ export default function RegisterScreen({ navigation }: any) {
 
                 <Controller
                     control={control}
-                    name="fullName"
+                    name="firstName"
                     render={({ field: { onChange, value } }) => (
                         <Input
-                            label="Volledige Naam"
-                            placeholder="Jan Jansen"
+                            label="Voornaam"
+                            placeholder="Jan"
                             value={value}
                             onChangeText={onChange}
-                            error={errors.fullName?.message}
+                            error={errors.firstName?.message}
                         />
                     )}
                 />
+
+                <Controller
+                    control={control}
+                    name="lastName"
+                    render={({ field: { onChange, value } }) => (
+                        <Input
+                            label="Achternaam"
+                            placeholder="Jansen"
+                            value={value}
+                            onChangeText={onChange}
+                            error={errors.lastName?.message}
+                        />
+                    )}
+                />
+
+                <Controller
+                    control={control}
+                    name="nickname"
+                    render={({ field: { onChange, value } }) => (
+                        <Input
+                            label="Nickname"
+                            placeholder="JanJ"
+                            value={value}
+                            onChangeText={onChange}
+                            error={errors.nickname?.message}
+                        />
+                    )}
+                />
+
+                <View style={styles.datePickerContainer}>
+                    <Text style={styles.dateLabel}>Geboortedatum</Text>
+                    <Pressable
+                        style={styles.dateButton}
+                        onPress={() => setShowDatePicker(true)}
+                    >
+                        <Text style={styles.dateText}>
+                            {birthDate ? birthDate.toLocaleDateString('nl-BE') : 'Selecteer datum'}
+                        </Text>
+                    </Pressable>
+                    {errors.birthDate && (
+                        <Text style={styles.errorText}>{errors.birthDate.message}</Text>
+                    )}
+                </View>
+
+                {showDatePicker && (
+                    <DateTimePicker
+                        value={birthDate || new Date(2000, 0, 1)}
+                        mode="date"
+                        display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+                        maximumDate={new Date()}
+                        minimumDate={new Date(1950, 0, 1)}
+                        onChange={(_event: any, selectedDate?: Date) => {
+                            setShowDatePicker(Platform.OS === 'ios');
+                            if (selectedDate) {
+                                setValue('birthDate', selectedDate);
+                            }
+                        }}
+                    />
+                )}
 
                 <Controller
                     control={control}
@@ -205,5 +279,32 @@ const styles = StyleSheet.create({
     },
     ghostButton: {
         marginTop: theme.spacing.s,
+    },
+    datePickerContainer: {
+        marginBottom: theme.spacing.m,
+    },
+    dateLabel: {
+        fontSize: 16,
+        fontWeight: '600',
+        marginBottom: theme.spacing.xs,
+        color: theme.colors.text,
+    },
+    dateButton: {
+        height: 50,
+        backgroundColor: theme.colors.card,
+        borderWidth: 1,
+        borderColor: theme.colors.border,
+        borderRadius: theme.borderRadius.m,
+        paddingHorizontal: theme.spacing.m,
+        justifyContent: 'center',
+    },
+    dateText: {
+        fontSize: 16,
+        color: theme.colors.text,
+    },
+    errorText: {
+        fontSize: 14,
+        color: theme.colors.error,
+        marginTop: theme.spacing.xs,
     },
 });
