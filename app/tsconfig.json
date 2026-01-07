@@ -1,6 +1,12 @@
 {
   "extends": "expo/tsconfig.base",
   "compilerOptions": {
-    "strict": true
+    "strict": true,
+    "baseUrl": ".",
+    "paths": {
+      "@design/*": ["src/components/design/*"],
+      "@core/*": ["src/core/*"],
+      "@screens/*": ["src/screens/*"]
+    }
   }
 }
