@@ -9,9 +9,12 @@ type CardProps = {
     onPress: () => void;
     imageUrl?: string | null;
     icon?: keyof typeof Ionicons.glyphMap;
+    progress?: number;
+    disabled?: boolean;
+    highScore?: number;
 };
 
-const Card = ({ title, subtitle, onPress, imageUrl, icon }: CardProps) => {
+const Card = ({ title, subtitle, onPress, imageUrl, icon, progress, disabled, highScore }: CardProps) => {
     const renderImage = () => {
         if (imageUrl) {
             return <Image source={{ uri: imageUrl }} style={styles.image} />;
@@ -25,13 +28,30 @@ const Card = ({ title, subtitle, onPress, imageUrl, icon }: CardProps) => {
 
     return (
         <Pressable
-            style={({ pressed }) => [styles.card, pressed && styles.pressed]}
+            style={({ pressed }) => [
+                styles.card,
+                pressed && styles.pressed,
+                disabled && styles.disabled
+            ]}
             onPress={onPress}
+            disabled={disabled}
         >
             {renderImage()}
             <View style={styles.content}>
                 <Text style={styles.title}>{title}</Text>
                 {subtitle && <Text style={styles.subtitle}>{subtitle}</Text>}
+                {progress !== undefined && progress > 0 && (
+                    <View style={styles.progressContainer}>
+                        <View style={[styles.progressBar, { width: `${progress}%` }]} />
+                        <Text style={styles.progressText}>{progress}% voltooid</Text>
+                    </View>
+                )}
+                {highScore !== undefined && (
+                    <Text style={styles.highScoreText}>🏆 Hoogste score: {highScore}</Text>
+                )}
+                {disabled && (
+                    <Text style={styles.completedText}>✅ Voltooid</Text>
+                )}
             </View>
             <View style={styles.arrow}>
                 <Ionicons name="chevron-forward" size={20} color={theme.colors.textSecondary} />
@@ -87,6 +107,37 @@ const styles = StyleSheet.create({
     },
     pressed: {
         opacity: 0.9,
+    },
+    disabled: {
+        opacity: 0.6,
+    },
+    progressContainer: {
+        marginTop: theme.spacing.xs,
+        height: 4,
+        backgroundColor: theme.colors.border,
+        borderRadius: 2,
+        overflow: 'hidden',
+    },
+    progressBar: {
+        height: '100%',
+        backgroundColor: theme.colors.success,
+        borderRadius: 2,
+    },
+    progressText: {
+        fontSize: 12,
+        color: theme.colors.success,
+        marginTop: 2,
+    },
+    highScoreText: {
+        fontSize: 12,
+        color: theme.colors.warning,
+        marginTop: theme.spacing.xs,
+    },
+    completedText: {
+        fontSize: 12,
+        color: theme.colors.success,
+        marginTop: theme.spacing.xs,
+        fontWeight: '600',
     },
 });
 

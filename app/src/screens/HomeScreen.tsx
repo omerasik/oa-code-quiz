@@ -6,10 +6,71 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useSubjects } from '../core/modules/subjects/useSubjects';
 import Card from '../components/design/Card';
 import { Ionicons } from '@expo/vector-icons';
+import { useQuery } from '@tanstack/react-query';
+import { supabase } from '../core/network/supabase/client';
 
 export default function HomeScreen({ navigation }: any) {
     const { user } = useAuth();
     const { data: subjects, isLoading, error } = useSubjects();
+
+    const { data: profile } = useQuery({
+        queryKey: ['profile', user?.id],
+        queryFn: async () => {
+            if (!user) return null;
+            const { data } = await supabase
+                .from('profiles')
+                .select('*')
+                .eq('id', user.id)
+                .single();
+            return data;
+        },
+        enabled: !!user,
+    });
+
+    const { data: userProgress } = useQuery({
+        queryKey: ['userProgress', user?.id],
+        queryFn: async () => {
+            if (!user) return {};
+
+            const { data: attempts } = await supabase
+                .from('user_quiz_attempts')
+                .select('quiz_id, quizzes(subject_id)')
+                .eq('user_id', user.id)
+                .eq('is_completed', true);
+
+            const { data: quizCounts } = await supabase
+                .from('quizzes')
+                .select('subject_id');
+
+            const subjectQuizCount: Record<number, number> = {};
+            const subjectCompletedCount: Record<number, Set<number>> = {};
+
+            quizCounts?.forEach((q: any) => {
+                subjectQuizCount[q.subject_id] = (subjectQuizCount[q.subject_id] || 0) + 1;
+            });
+
+            attempts?.forEach((a: any) => {
+                const subjectId = a.quizzes?.subject_id;
+                if (subjectId) {
+                    if (!subjectCompletedCount[subjectId]) {
+                        subjectCompletedCount[subjectId] = new Set();
+                    }
+                    subjectCompletedCount[subjectId].add(a.quiz_id);
+                }
+            });
+
+            const progress: Record<number, number> = {};
+            Object.keys(subjectQuizCount).forEach((subjectId) => {
+                const id = parseInt(subjectId);
+                const total = subjectQuizCount[id] || 0;
+                const completed = subjectCompletedCount[id]?.size || 0;
+                progress[id] = total > 0 ? Math.round((completed / total) * 100) : 0;
+            });
+
+            return progress;
+        },
+        enabled: !!user,
+    });
 
     if (isLoading) {
         return (
@@ -31,11 +92,11 @@ export default function HomeScreen({ navigation }: any) {
         <SafeAreaView style={styles.container}>
             <View style={styles.header}>
                 <View>
-                    <Text style={styles.greeting}>Hallo, {user?.user_metadata?.full_name?.split(' ')[0] || 'Student'}!</Text>
+                    <Text style={styles.greeting}>Hallo, {profile?.full_name?.split(' ')[0] || user?.user_metadata?.full_name?.split(' ')[0] || 'Student'}!</Text>
                     <Text style={styles.subtitle}>Klaar om te leren?</Text>
                 </View>
                 <Image
-                    source={{ uri: user?.user_metadata?.avatar_url || 'https://via.placeholder.com/50' }}
+                    source={{ uri: profile?.avatar_url || user?.user_metadata?.avatar_url || 'https://ui-avatars.com/api/?name=User&background=6366f1&color=fff' }}
                     style={styles.avatar}
                 />
             </View>
@@ -52,6 +113,7 @@ export default function HomeScreen({ navigation }: any) {
                             subtitle={item.description || 'Geen beschrijving'}
                             imageUrl={item.image_url}
                             icon="school"
+                            progress={userProgress?.[item.id] || 0}
                             onPress={() => navigation.navigate('SubjectDetail', { subjectId: item.id, subjectName: item.name })}
                         />
                     )}
