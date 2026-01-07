@@ -1,14 +1,40 @@
 import React from 'react';
-import { View, Text, StyleSheet, FlatList, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, FlatList, ActivityIndicator, Alert } from 'react-native';
 import { theme } from '../style/theme';
 import { useQuizzes } from '../core/modules/quiz/useQuizzes';
 import Card from '../components/design/Card';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import { useQuery } from '@tanstack/react-query';
+import { supabase } from '../core/network/supabase/client';
+import { useAuth } from '../core/modules/auth/AuthContext';
 
 export default function SubjectDetailScreen({ route, navigation }: any) {
     const { subjectId, subjectName } = route.params;
+    const { user } = useAuth();
     const { data: quizzes, isLoading, error } = useQuizzes(subjectId);
+
+    const { data: completedQuizzes } = useQuery({
+        queryKey: ['completedQuizzes', user?.id, subjectId],
+        queryFn: async () => {
+            if (!user) return {};
+
+            const { data } = await supabase
+                .from('user_quiz_attempts')
+                .select('quiz_id, score')
+                .eq('user_id', user.id)
+                .eq('is_completed', true);
+
+            const result: Record<number, number> = {};
+            data?.forEach((attempt: any) => {
+                if (!result[attempt.quiz_id] || result[attempt.quiz_id] < attempt.score) {
+                    result[attempt.quiz_id] = attempt.score;
+                }
+            });
+            return result;
+        },
+        enabled: !!user,
+    });
 
     React.useLayoutEffect(() => {
         navigation.setOptions({ title: subjectName });
@@ -48,16 +74,31 @@ export default function SubjectDetailScreen({ route, navigation }: any) {
                 <FlatList
                     data={quizzes}
                     keyExtractor={(item) => item.id.toString()}
-                    renderItem={({ item }) => (
-                        <Card
-                            title={item.title}
-                            subtitle={item.description || item.difficulty}
-                            icon="help-circle-outline"
-                            onPress={() => {
-                                navigation.navigate('Quiz', { quizId: item.id, quizTitle: item.title });
-                            }}
-                        />
-                    )}
+                    renderItem={({ item }) => {
+                        const isCompleted = completedQuizzes && completedQuizzes[item.id] !== undefined;
+                        const highScore = completedQuizzes?.[item.id];
+
+                        return (
+                            <Card
+                                title={item.title}
+                                subtitle={item.description || item.difficulty}
+                                icon="help-circle-outline"
+                                disabled={isCompleted}
+                                highScore={isCompleted ? highScore : undefined}
+                                onPress={() => {
+                                    if (isCompleted) {
+                                        Alert.alert(
+                                            'Quiz Voltooid',
+                                            `Je hebt deze quiz al gespeeld! Hoogste score: ${highScore}`,
+                                            [{ text: 'OK' }]
+                                        );
+                                    } else {
+                                        navigation.navigate('Quiz', { quizId: item.id, quizTitle: item.title });
+                                    }
+                                }}
+                            />
+                        );
+                    }}
                     ListEmptyComponent={
                         <Text style={styles.emptyText}>Geen quizzen gevonden voor dit vak.</Text>
                     }
