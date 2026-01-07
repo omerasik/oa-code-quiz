@@ -62,7 +62,6 @@ export default function ProfileScreen() {
 
             Alert.alert("Succes", "Avatar bijgewerkt!");
         } catch (error: any) {
-            console.log(error);
             Alert.alert("Fout", "Kon avatar niet uploaden.");
         }
     };
