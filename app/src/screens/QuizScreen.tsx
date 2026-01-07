@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, StyleSheet, ActivityIndicator, Alert, BackHandler } from 'react-native';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { View, Text, StyleSheet, ActivityIndicator, Alert, BackHandler, Modal, Pressable } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '../core/network/supabase/client';
 import { Question } from '../core/modules/database/types';
@@ -7,6 +7,8 @@ import { theme } from '../style/theme';
 import QuestionCard from '../components/design/QuestionCard';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../core/modules/auth/AuthContext';
+import { Audio } from 'expo-av';
+import * as Haptics from 'expo-haptics';
 
 const fetchQuestions = async (quizId: number) => {
     const { data, error } = await supabase
@@ -27,6 +29,49 @@ export default function QuizScreen({ route, navigation }: any) {
     const [gameStatus, setGameStatus] = useState<'loading' | 'playing' | 'finished'>('loading');
     const [timeLeft, setTimeLeft] = useState(30);
     const [answers, setAnswers] = useState<{ questionId: number, correct: boolean }[]>([]);
+    const [soundEnabled, setSoundEnabled] = useState(true);
+    const [vibrationEnabled, setVibrationEnabled] = useState(true);
+    const soundRef = useRef<Audio.Sound | null>(null);
+    const [showFeedback, setShowFeedback] = useState(false);
+    const [lastAnswerCorrect, setLastAnswerCorrect] = useState(false);
+    const [correctAnswer, setCorrectAnswer] = useState('');
+
+    const playSound = async (isCorrect: boolean) => {
+        if (!soundEnabled) return;
+
+        try {
+            if (soundRef.current) {
+                await soundRef.current.unloadAsync();
+            }
+
+            const soundFile = isCorrect
+                ? require('../../assets/sounds/success.mp3')
+                : require('../../assets/sounds/error.mp3');
+
+            const { sound } = await Audio.Sound.createAsync(soundFile);
+            soundRef.current = sound;
+            await sound.playAsync();
+        } catch (e) {
+        }
+    };
+
+    const triggerHaptic = async (isCorrect: boolean) => {
+        if (!vibrationEnabled) return;
+
+        if (isCorrect) {
+            await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        } else {
+            await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+        }
+    };
+
+    useEffect(() => {
+        return () => {
+            if (soundRef.current) {
+                soundRef.current.unloadAsync();
+            }
+        };
+    }, []);
 
     const { data: questions, isLoading, error } = useQuery({
         queryKey: ['questions', quizId],
@@ -96,14 +141,28 @@ export default function QuizScreen({ route, navigation }: any) {
             setScore(prev => prev + points);
         }
 
+        playSound(isCorrect);
+        triggerHaptic(isCorrect);
+
         const newAnswers = [...answers, { questionId: currentQ.id, correct: isCorrect }];
         setAnswers(newAnswers);
+
+        setLastAnswerCorrect(isCorrect);
+        setCorrectAnswer(currentQ.correct_answer);
+        setShowFeedback(true);
+    };
+
+    const proceedToNextQuestion = () => {
+        setShowFeedback(false);
+
+        if (!questions) return;
 
         if (currentQuestionIndex < questions.length - 1) {
             setCurrentQuestionIndex(prev => prev + 1);
             setTimeLeft(questions[currentQuestionIndex + 1].time_limit_seconds || 30);
         } else {
-            finishQuiz(score + points, newAnswers);
+            const correctCount = answers.filter(a => a.correct).length + (lastAnswerCorrect ? 1 : 0);
+            finishQuiz(score, [...answers, { questionId: questions[currentQuestionIndex].id, correct: lastAnswerCorrect }]);
         }
     };
 
@@ -119,9 +178,20 @@ export default function QuizScreen({ route, navigation }: any) {
                     max_score: questions?.length ? questions.length * 25 : 100,
                     is_completed: true
                 });
+
+                const { data: profile } = await supabase
+                    .from('profiles')
+                    .select('total_score')
+                    .eq('id', user.id)
+                    .single();
+
+                const currentTotal = profile?.total_score || 0;
+                await supabase
+                    .from('profiles')
+                    .update({ total_score: currentTotal + finalScore })
+                    .eq('id', user.id);
             }
         } catch (e) {
-            console.error("Error saving score", e);
         }
 
         navigation.replace('QuizResult', {
@@ -160,6 +230,40 @@ export default function QuizScreen({ route, navigation }: any) {
                     timeRemaining={timeLeft}
                 />
             )}
+
+            <Modal
+                visible={showFeedback}
+                transparent={true}
+                animationType="fade"
+            >
+                <View style={styles.feedbackOverlay}>
+                    <View style={[
+                        styles.feedbackCard,
+                        lastAnswerCorrect ? styles.feedbackCorrect : styles.feedbackWrong
+                    ]}>
+                        <Text style={styles.feedbackIcon}>
+                            {lastAnswerCorrect ? '✅' : '❌'}
+                        </Text>
+                        <Text style={styles.feedbackTitle}>
+                            {lastAnswerCorrect ? 'Correct!' : 'Helaas, fout!'}
+                        </Text>
+                        {!lastAnswerCorrect && (
+                            <View style={styles.correctAnswerContainer}>
+                                <Text style={styles.correctAnswerLabel}>Het juiste antwoord was:</Text>
+                                <Text style={styles.correctAnswerText}>{correctAnswer}</Text>
+                            </View>
+                        )}
+                        <Pressable
+                            style={styles.feedbackButton}
+                            onPress={proceedToNextQuestion}
+                        >
+                            <Text style={styles.feedbackButtonText}>
+                                {currentQuestionIndex < (questions?.length || 1) - 1 ? 'Volgende Vraag' : 'Bekijk Resultaat'}
+                            </Text>
+                        </Pressable>
+                    </View>
+                </View>
+            </Modal>
         </SafeAreaView>
     );
 }
@@ -197,5 +301,66 @@ const styles = StyleSheet.create({
     progressBar: {
         height: '100%',
         backgroundColor: theme.colors.secondary,
+    },
+    feedbackOverlay: {
+        flex: 1,
+        backgroundColor: 'rgba(0, 0, 0, 0.7)',
+        justifyContent: 'center',
+        alignItems: 'center',
+        padding: theme.spacing.l,
+    },
+    feedbackCard: {
+        backgroundColor: theme.colors.card,
+        borderRadius: theme.borderRadius.xl,
+        padding: theme.spacing.xl,
+        alignItems: 'center',
+        width: '100%',
+        maxWidth: 320,
+    },
+    feedbackCorrect: {
+        borderWidth: 3,
+        borderColor: theme.colors.success,
+    },
+    feedbackWrong: {
+        borderWidth: 3,
+        borderColor: theme.colors.error,
+    },
+    feedbackIcon: {
+        fontSize: 64,
+        marginBottom: theme.spacing.m,
+    },
+    feedbackTitle: {
+        ...theme.typography.h2,
+        marginBottom: theme.spacing.m,
+    },
+    correctAnswerContainer: {
+        backgroundColor: theme.colors.background,
+        padding: theme.spacing.m,
+        borderRadius: theme.borderRadius.m,
+        marginBottom: theme.spacing.l,
+        width: '100%',
+    },
+    correctAnswerLabel: {
+        ...theme.typography.caption,
+        marginBottom: theme.spacing.xs,
+        textAlign: 'center',
+    },
+    correctAnswerText: {
+        ...theme.typography.h3,
+        color: theme.colors.success,
+        textAlign: 'center',
+    },
+    feedbackButton: {
+        backgroundColor: theme.colors.primary,
+        paddingHorizontal: theme.spacing.xl,
+        paddingVertical: theme.spacing.m,
+        borderRadius: theme.borderRadius.m,
+        width: '100%',
+    },
+    feedbackButtonText: {
+        color: '#ffffff',
+        fontWeight: '700',
+        fontSize: 16,
+        textAlign: 'center',
     },
 });
