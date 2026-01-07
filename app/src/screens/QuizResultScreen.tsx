@@ -1,16 +1,36 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { theme } from '../style/theme';
 import Button from '../components/design/Button';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
+import { Audio } from 'expo-av';
 
 export default function QuizResultScreen({ route, navigation }: any) {
     const { score, totalQuestions, correctCount, quizTitle } = route.params;
+    const soundRef = useRef<Audio.Sound | null>(null);
 
-    React.useEffect(() => {
+    const playSuccessSound = async () => {
+        try {
+            const { sound } = await Audio.Sound.createAsync(
+                require('../../assets/sounds/success.mp3')
+            );
+            soundRef.current = sound;
+            await sound.playAsync();
+        } catch (e) {
+        }
+    };
+
+    useEffect(() => {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        playSuccessSound();
+
+        return () => {
+            if (soundRef.current) {
+                soundRef.current.unloadAsync();
+            }
+        };
     }, []);
 
     const percentage = Math.round((correctCount / totalQuestions) * 100) || 0;
@@ -41,7 +61,7 @@ export default function QuizResultScreen({ route, navigation }: any) {
 
                 <Button
                     title="Terug naar Home"
-                    onPress={() => navigation.navigate('Home')}
+                    onPress={() => navigation.popToTop()}
                     style={styles.button}
                 />
             </View>
