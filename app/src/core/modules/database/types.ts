@@ -53,3 +53,19 @@ export interface UserQuizAttempt {
     is_completed: boolean;
     created_at: string;
 }
+
+export interface Badge {
+    id: number;
+    name: string;
+    description: string;
+    icon: string;
+    criteria?: any;
+}
+
+export interface UserBadge {
+    id: number;
+    user_id: string;
+    badge_id: number;
+    earned_at: string;
+    badge?: Badge;
+}
