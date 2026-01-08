@@ -9,6 +9,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../core/modules/auth/AuthContext';
 import { Audio } from 'expo-av';
 import * as Haptics from 'expo-haptics';
+import { badgeService } from '../core/services/badgeService';
 
 const fetchQuestions = async (quizId: number) => {
     const { data, error } = await supabase
@@ -35,6 +36,7 @@ export default function QuizScreen({ route, navigation }: any) {
     const [showFeedback, setShowFeedback] = useState(false);
     const [lastAnswerCorrect, setLastAnswerCorrect] = useState(false);
     const [correctAnswer, setCorrectAnswer] = useState('');
+    const [startTime, setStartTime] = useState<number>(Date.now());
 
     const playSound = async (isCorrect: boolean) => {
         if (!soundEnabled) return;
@@ -190,6 +192,19 @@ export default function QuizScreen({ route, navigation }: any) {
                     .from('profiles')
                     .update({ total_score: currentTotal + finalScore })
                     .eq('id', user.id);
+
+                const timeSpentSeconds = (Date.now() - startTime) / 1000;
+                const newBadges = await badgeService.checkAndAwardBadges(
+                    user.id,
+                    quizId,
+                    finalScore,
+                    questions?.length ? questions.length * 25 : 100,
+                    timeSpentSeconds
+                );
+
+                if (newBadges.length > 0) {
+                    Alert.alert('Gefeliciteerd!', `Je hebt nieuwe badges verdiend:\n${newBadges.join('\n')}`);
+                }
             }
         } catch (e) {
         }

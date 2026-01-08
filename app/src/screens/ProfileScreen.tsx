@@ -8,6 +8,9 @@ import Input from '../components/design/Input';
 import AvatarUpload from '../components/design/AvatarUpload';
 import { supabase } from '../core/network/supabase/client';
 import { decode } from 'base64-arraybuffer';
+import { UserBadge } from '../core/modules/database/types';
+import { useEffect } from 'react';
+import { notificationService } from '../core/services/notificationService';
 
 export default function ProfileScreen() {
     const { user, signOut } = useAuth();
@@ -18,6 +21,22 @@ export default function ProfileScreen() {
 
     const [soundEnabled, setSoundEnabled] = useState(true);
     const [vibrationEnabled, setVibrationEnabled] = useState(true);
+    const [notificationEnabled, setNotificationEnabled] = useState(false);
+    const [badges, setBadges] = useState<UserBadge[]>([]);
+
+    useEffect(() => {
+        fetchBadges();
+    }, []);
+
+    const fetchBadges = async () => {
+        if (!user) return;
+        const { data } = await supabase
+            .from('user_badges')
+            .select('*, badge:badges(*)')
+            .eq('user_id', user.id);
+
+        if (data) setBadges(data as any);
+    };
 
     const handleUpdateProfile = async () => {
         setLoading(true);
@@ -66,6 +85,21 @@ export default function ProfileScreen() {
         }
     };
 
+    const handleNotificationToggle = async (value: boolean) => {
+        setNotificationEnabled(value);
+        if (value) {
+            const hasPermission = await notificationService.registerForPushNotificationsAsync();
+            if (hasPermission) {
+                await notificationService.scheduleDailyReminder();
+                Alert.alert("Meldingen", "Dagelijkse herinnering ingesteld om 18:00");
+            } else {
+                setNotificationEnabled(false);
+            }
+        } else {
+            await notificationService.cancelAllNotifications();
+        }
+    };
+
     return (
         <SafeAreaView style={styles.container}>
             <ScrollView contentContainerStyle={styles.content}>
@@ -74,6 +108,20 @@ export default function ProfileScreen() {
                 <View style={styles.section}>
                     <AvatarUpload onImageSelected={handleAvatarUpdate} />
                     <Text style={styles.email}>{user?.email}</Text>
+
+                    {badges.length > 0 && (
+                        <View style={styles.badgesContainer}>
+                            <Text style={styles.sectionTitle}>Jouw Badges</Text>
+                            <View style={styles.badgesGrid}>
+                                {badges.map((userBadge) => (
+                                    <View key={userBadge.id} style={styles.badgeItem}>
+                                        <Text style={styles.badgeIcon}>{userBadge.badge?.icon}</Text>
+                                        <Text style={styles.badgeName}>{userBadge.badge?.name}</Text>
+                                    </View>
+                                ))}
+                            </View>
+                        </View>
+                    )}
                 </View>
 
                 <View style={styles.section}>
@@ -112,6 +160,14 @@ export default function ProfileScreen() {
                         <Switch
                             value={vibrationEnabled}
                             onValueChange={setVibrationEnabled}
+                            trackColor={{ false: theme.colors.border, true: theme.colors.primary }}
+                        />
+                    </View>
+                    <View style={styles.settingRow}>
+                        <Text style={styles.settingText}>Meldingen (Dagelijks 18:00)</Text>
+                        <Switch
+                            value={notificationEnabled}
+                            onValueChange={handleNotificationToggle}
                             trackColor={{ false: theme.colors.border, true: theme.colors.primary }}
                         />
                     </View>
@@ -173,5 +229,33 @@ const styles = StyleSheet.create({
     logoutButton: {
         marginTop: theme.spacing.m,
         borderColor: theme.colors.error,
+    },
+    badgesContainer: {
+        marginTop: theme.spacing.m,
+        alignItems: 'center',
+        width: '100%',
+    },
+    badgesGrid: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        justifyContent: 'center',
+        gap: theme.spacing.m,
+    },
+    badgeItem: {
+        alignItems: 'center',
+        backgroundColor: theme.colors.background,
+        padding: theme.spacing.s,
+        borderRadius: theme.borderRadius.m,
+        width: 80,
+    },
+    badgeIcon: {
+        fontSize: 32,
+        marginBottom: 4,
+    },
+    badgeName: {
+        fontSize: 10,
+        textAlign: 'center',
+        color: theme.colors.text,
+        fontWeight: 'bold',
     },
 });
