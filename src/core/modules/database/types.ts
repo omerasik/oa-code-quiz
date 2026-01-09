@@ -6,6 +6,8 @@ export type Json =
     | { [key: string]: Json | undefined }
     | Json[]
 
+export type UserRole = 'student' | 'docent';
+
 export interface Profile {
     id: string;
     username: string | null;
@@ -13,6 +15,7 @@ export interface Profile {
     avatar_url: string | null;
     updated_at: string | null;
     total_score: number | null;
+    role: UserRole;
 }
 
 export interface Subject {
@@ -54,6 +57,17 @@ export interface UserQuizAttempt {
     created_at: string;
 }
 
+export interface UserQuestionAnswer {
+    id: number;
+    user_id: string;
+    question_id: number;
+    quiz_id: number;
+    selected_answer: string;
+    is_correct: boolean;
+    time_taken_seconds: number | null;
+    created_at: string;
+}
+
 export interface Badge {
     id: number;
     name: string;
@@ -69,3 +83,4 @@ export interface UserBadge {
     earned_at: string;
     badge?: Badge;
 }
+

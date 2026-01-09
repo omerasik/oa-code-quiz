@@ -148,6 +148,21 @@ export default function QuizScreen() {
         playSound(isCorrect);
         triggerHaptic(isCorrect);
 
+        if (user) {
+            const timeTaken = (currentQ.time_limit_seconds || 30) - timeLeft;
+            try {
+                await supabase.from('user_question_answers').insert({
+                    user_id: user.id,
+                    question_id: currentQ.id,
+                    quiz_id: quizId,
+                    selected_answer: givenAnswer || 'Geen antwoord (tijd op)',
+                    is_correct: isCorrect,
+                    time_taken_seconds: timeTaken,
+                });
+            } catch (e) {
+            }
+        }
+
         const newAnswers = [...answers, { questionId: currentQ.id, correct: isCorrect }];
         setAnswers(newAnswers);
 

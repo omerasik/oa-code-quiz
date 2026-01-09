@@ -4,6 +4,7 @@ import { useForm, Controller } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { supabase } from '../../core/network/supabase/client';
+import { getRoleFromEmail } from '../../core/modules/auth/AuthContext';
 import { theme } from '../../style/theme';
 import Button from '../../components/design/Button';
 import Input from '../../components/design/Input';
@@ -72,6 +73,8 @@ export default function RegisterScreen() {
         try {
             const fullName = `${data.firstName} ${data.lastName}`;
 
+            const userRole = getRoleFromEmail(data.email);
+
             const { data: authData, error: authError } = await supabase.auth.signUp({
                 email: data.email,
                 password: data.password,
@@ -82,24 +85,35 @@ export default function RegisterScreen() {
                         last_name: data.lastName,
                         nickname: data.nickname,
                         birth_date: data.birthDate.toISOString().split('T')[0],
+                        role: userRole,
                     },
                 },
             });
 
             if (authError) throw authError;
 
-            if (authData.user && avatarBase64) {
-                const publicUrl = await uploadAvatar(authData.user.id);
+            if (authData.user) {
+                await supabase
+                    .from('profiles')
+                    .update({ role: userRole })
+                    .eq('id', authData.user.id);
 
-                if (publicUrl) {
-                    await supabase
-                        .from('profiles')
-                        .update({ avatar_url: publicUrl })
-                        .eq('id', authData.user.id);
+                if (avatarBase64) {
+                    const publicUrl = await uploadAvatar(authData.user.id);
+
+                    if (publicUrl) {
+                        await supabase
+                            .from('profiles')
+                            .update({ avatar_url: publicUrl })
+                            .eq('id', authData.user.id);
+                    }
                 }
             }
 
-            Alert.alert('Succes', 'Account aangemaakt! Je wordt nu ingelogd.');
+            const roleMessage = userRole === 'docent'
+                ? 'Je bent geregistreerd als docent!'
+                : 'Je bent geregistreerd als student!';
+            Alert.alert('Succes', `Account aangemaakt! ${roleMessage}`);
 
         } catch (error: any) {
             Alert.alert('Registratie Fout', error.message);
