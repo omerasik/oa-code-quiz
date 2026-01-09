@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, Image, Pressable, ScrollView } from 'react-native';
+import { MotiView } from 'moti';
 import { Question } from '../../core/modules/database/types';
 import { theme } from '../../style/theme';
 import Button from './Button';
@@ -32,59 +33,114 @@ const QuestionCard = ({ question, onAnswer, timeRemaining }: QuestionCardProps) 
         <ScrollView contentContainerStyle={styles.container}>
             <View style={styles.timerContainer}>
                 {timeRemaining !== undefined && (
-                    <Text style={[styles.timerText, timeRemaining < 10 && styles.timerDanger]}>
-                        ⏱️ {timeRemaining}s
-                    </Text>
+                    <MotiView
+                        animate={{
+                            scale: timeRemaining < 10 ? [1, 1.1, 1] : 1,
+                        }}
+                        transition={{
+                            type: 'timing',
+                            duration: 500,
+                            loop: timeRemaining < 10,
+                        }}
+                    >
+                        <Text style={[styles.timerText, timeRemaining < 10 && styles.timerDanger]}>
+                            ⏱️ {timeRemaining}s
+                        </Text>
+                    </MotiView>
                 )}
             </View>
 
-            <Text style={styles.questionText}>{question.question_text}</Text>
+            <MotiView
+                key={`question-${question.id}`}
+                from={{ opacity: 0, translateY: 30 }}
+                animate={{ opacity: 1, translateY: 0 }}
+                transition={{ type: 'timing', duration: 400 }}
+            >
+                <Text style={styles.questionText}>{question.question_text}</Text>
+            </MotiView>
 
             {question.image_url && (
-                <Image
-                    source={{ uri: question.image_url }}
-                    style={styles.image}
-                    resizeMode="contain"
-                />
+                <MotiView
+                    key={`image-${question.id}`}
+                    from={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    transition={{ type: 'timing', duration: 300, delay: 200 }}
+                >
+                    <Image
+                        source={{ uri: question.image_url }}
+                        style={styles.image}
+                        resizeMode="contain"
+                    />
+                </MotiView>
             )}
 
             <View style={styles.answerContainer}>
                 {question.type === 'multiple_choice' ? (
                     question.options?.map((option, index) => (
-                        <Pressable
-                            key={index}
-                            style={({ pressed }) => [
-                                styles.optionButton,
-                                selectedOption === option && styles.optionSelected,
-                                pressed && styles.optionPressed
-                            ]}
-                            onPress={() => setSelectedOption(option)}
+                        <MotiView
+                            key={`${question.id}-option-${index}`}
+                            from={{ opacity: 0, translateX: -30 }}
+                            animate={{ opacity: 1, translateX: 0 }}
+                            transition={{
+                                type: 'timing',
+                                duration: 300,
+                                delay: 300 + index * 100,
+                            }}
                         >
-                            <Text
-                                style={[
-                                    styles.optionText,
-                                    selectedOption === option && styles.optionTextSelected
+                            <Pressable
+                                style={({ pressed }) => [
+                                    styles.optionButton,
+                                    selectedOption === option && styles.optionSelected,
+                                    pressed && styles.optionPressed
                                 ]}
+                                onPress={() => setSelectedOption(option)}
                             >
-                                {option}
-                            </Text>
-                        </Pressable>
+                                <MotiView
+                                    animate={{
+                                        scale: selectedOption === option ? [1, 1.02, 1] : 1,
+                                    }}
+                                    transition={{ type: 'timing', duration: 200 }}
+                                >
+                                    <Text
+                                        style={[
+                                            styles.optionText,
+                                            selectedOption === option && styles.optionTextSelected
+                                        ]}
+                                    >
+                                        {option}
+                                    </Text>
+                                </MotiView>
+                            </Pressable>
+                        </MotiView>
                     ))
                 ) : (
-                    <Input
-                        placeholder="Typ je antwoord hier..."
-                        value={inputAnswer}
-                        onChangeText={setInputAnswer}
-                    />
+                    <MotiView
+                        key={`input-${question.id}`}
+                        from={{ opacity: 0, translateY: 20 }}
+                        animate={{ opacity: 1, translateY: 0 }}
+                        transition={{ type: 'timing', duration: 300, delay: 300 }}
+                    >
+                        <Input
+                            placeholder="Typ je antwoord hier..."
+                            value={inputAnswer}
+                            onChangeText={setInputAnswer}
+                        />
+                    </MotiView>
                 )}
             </View>
 
-            <Button
-                title="Volgende Vraag"
-                onPress={handleSubmit}
-                disabled={question.type === 'multiple_choice' ? !selectedOption : !inputAnswer}
-                style={styles.submitButton}
-            />
+            <MotiView
+                from={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ type: 'timing', duration: 300, delay: 600 }}
+            >
+                <Button
+                    title="Volgende Vraag"
+                    onPress={handleSubmit}
+                    disabled={question.type === 'multiple_choice' ? !selectedOption : !inputAnswer}
+                    style={styles.submitButton}
+                />
+            </MotiView>
         </ScrollView>
     );
 };

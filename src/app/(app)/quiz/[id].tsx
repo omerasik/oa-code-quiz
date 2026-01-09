@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { View, Text, StyleSheet, ActivityIndicator, Alert, BackHandler, Modal, Pressable } from 'react-native';
+import { MotiView } from 'moti';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '../../../core/network/supabase/client';
 import { Question } from '../../../core/modules/database/types';
@@ -269,34 +270,68 @@ export default function QuizScreen() {
             <Modal
                 visible={showFeedback}
                 transparent={true}
-                animationType="fade"
+                animationType="none"
             >
                 <View style={styles.feedbackOverlay}>
-                    <View style={[
-                        styles.feedbackCard,
-                        lastAnswerCorrect ? styles.feedbackCorrect : styles.feedbackWrong
-                    ]}>
-                        <Text style={styles.feedbackIcon}>
-                            {lastAnswerCorrect ? '✅' : '❌'}
-                        </Text>
+                    <MotiView
+                        from={{
+                            scale: 0.5,
+                            opacity: 0,
+                            translateX: 0
+                        }}
+                        animate={{
+                            scale: lastAnswerCorrect ? [1, 1.1, 1] : 1,
+                            opacity: 1,
+                            translateX: lastAnswerCorrect ? 0 : [-10, 10, -10, 10, 0]
+                        }}
+                        transition={{
+                            type: 'timing',
+                            duration: lastAnswerCorrect ? 400 : 300,
+                        }}
+                        style={[
+                            styles.feedbackCard,
+                            lastAnswerCorrect ? styles.feedbackCorrect : styles.feedbackWrong
+                        ]}
+                    >
+                        <MotiView
+                            from={{ scale: 0 }}
+                            animate={{ scale: [1, 1.3, 1] }}
+                            transition={{ type: 'timing', duration: 500, delay: 100 }}
+                        >
+                            <Text style={styles.feedbackIcon}>
+                                {lastAnswerCorrect ? '✅' : '❌'}
+                            </Text>
+                        </MotiView>
                         <Text style={styles.feedbackTitle}>
                             {lastAnswerCorrect ? 'Correct!' : 'Helaas, fout!'}
                         </Text>
                         {!lastAnswerCorrect && (
-                            <View style={styles.correctAnswerContainer}>
-                                <Text style={styles.correctAnswerLabel}>Het juiste antwoord was:</Text>
-                                <Text style={styles.correctAnswerText}>{correctAnswer}</Text>
-                            </View>
+                            <MotiView
+                                from={{ opacity: 0, translateY: 10 }}
+                                animate={{ opacity: 1, translateY: 0 }}
+                                transition={{ type: 'timing', duration: 300, delay: 200 }}
+                            >
+                                <View style={styles.correctAnswerContainer}>
+                                    <Text style={styles.correctAnswerLabel}>Het juiste antwoord was:</Text>
+                                    <Text style={styles.correctAnswerText}>{correctAnswer}</Text>
+                                </View>
+                            </MotiView>
                         )}
-                        <Pressable
-                            style={styles.feedbackButton}
-                            onPress={proceedToNextQuestion}
+                        <MotiView
+                            from={{ opacity: 0 }}
+                            animate={{ opacity: 1 }}
+                            transition={{ type: 'timing', duration: 300, delay: 400 }}
                         >
-                            <Text style={styles.feedbackButtonText}>
-                                {currentQuestionIndex < (questions?.length || 1) - 1 ? 'Volgende Vraag' : 'Bekijk Resultaat'}
-                            </Text>
-                        </Pressable>
-                    </View>
+                            <Pressable
+                                style={styles.feedbackButton}
+                                onPress={proceedToNextQuestion}
+                            >
+                                <Text style={styles.feedbackButtonText}>
+                                    {currentQuestionIndex < (questions?.length || 1) - 1 ? 'Volgende Vraag' : 'Bekijk Resultaat'}
+                                </Text>
+                            </Pressable>
+                        </MotiView>
+                    </MotiView>
                 </View>
             </Modal>
         </SafeAreaView>

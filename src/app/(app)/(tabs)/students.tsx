@@ -116,7 +116,6 @@ export default function StudentsScreen() {
 
     const renderStudent = ({ item }: { item: StudentWithScores }) => (
         <View style={styles.card}>
-            {/* Student Header */}
             <View style={styles.cardHeader}>
                 {item.avatar_url ? (
                     <Image source={{ uri: item.avatar_url }} style={styles.avatar} />
@@ -136,7 +135,6 @@ export default function StudentsScreen() {
                 </View>
             </View>
 
-            {/* Subject Scores Grid */}
             <View style={styles.scoresGrid}>
                 {subjects?.map((subject) => {
                     const score = item.subjectScores[subject.name] || 0;
