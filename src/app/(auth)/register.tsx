@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, Alert, ScrollView, Pressable, Platform } from 'react-native';
+import { View, Text, StyleSheet, Alert, ScrollView } from 'react-native';
 import { useForm, Controller } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -11,7 +11,6 @@ import Input from '../../components/design/Input';
 import AvatarUpload from '../../components/design/AvatarUpload';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { decode } from 'base64-arraybuffer';
-import DateTimePicker from '@react-native-community/datetimepicker';
 import { useRouter } from 'expo-router';
 
 const registerSchema = z.object({
@@ -33,7 +32,9 @@ export default function RegisterScreen() {
     const router = useRouter();
     const [loading, setLoading] = useState(false);
     const [avatarBase64, setAvatarBase64] = useState<string | null>(null);
-    const [showDatePicker, setShowDatePicker] = useState(false);
+    const [birthDay, setBirthDay] = useState('1');
+    const [birthMonth, setBirthMonth] = useState('1');
+    const [birthYear, setBirthYear] = useState('2000');
 
     const { control, handleSubmit, formState: { errors }, setValue, watch } = useForm<RegisterFormData>({
         resolver: zodResolver(registerSchema),
@@ -41,6 +42,15 @@ export default function RegisterScreen() {
             birthDate: new Date(2000, 0, 1),
         },
     });
+
+    const updateBirthDate = (day: string, month: string, year: string) => {
+        const d = parseInt(day) || 1;
+        const m = parseInt(month) - 1 || 0;
+        const y = parseInt(year) || 2000;
+        if (y >= 1950 && y <= new Date().getFullYear() && m >= 0 && m <= 11 && d >= 1 && d <= 31) {
+            setValue('birthDate', new Date(y, m, d));
+        }
+    };
 
     const birthDate = watch('birthDate');
 
@@ -176,34 +186,51 @@ export default function RegisterScreen() {
 
                 <View style={styles.datePickerContainer}>
                     <Text style={styles.dateLabel}>Geboortedatum</Text>
-                    <Pressable
-                        style={styles.dateButton}
-                        onPress={() => setShowDatePicker(true)}
-                    >
-                        <Text style={styles.dateText}>
-                            {birthDate ? birthDate.toLocaleDateString('nl-BE') : 'Selecteer datum'}
-                        </Text>
-                    </Pressable>
+                    <View style={styles.dateInputRow}>
+                        <View style={styles.dateInputWrapper}>
+                            <Text style={styles.dateInputLabel}>Dag</Text>
+                            <Input
+                                placeholder="1"
+                                value={birthDay}
+                                onChangeText={(val) => {
+                                    setBirthDay(val);
+                                    updateBirthDate(val, birthMonth, birthYear);
+                                }}
+                                keyboardType="number-pad"
+                                maxLength={2}
+                            />
+                        </View>
+                        <View style={styles.dateInputWrapper}>
+                            <Text style={styles.dateInputLabel}>Maand</Text>
+                            <Input
+                                placeholder="1"
+                                value={birthMonth}
+                                onChangeText={(val) => {
+                                    setBirthMonth(val);
+                                    updateBirthDate(birthDay, val, birthYear);
+                                }}
+                                keyboardType="number-pad"
+                                maxLength={2}
+                            />
+                        </View>
+                        <View style={styles.dateInputWrapperLarge}>
+                            <Text style={styles.dateInputLabel}>Jaar</Text>
+                            <Input
+                                placeholder="2000"
+                                value={birthYear}
+                                onChangeText={(val) => {
+                                    setBirthYear(val);
+                                    updateBirthDate(birthDay, birthMonth, val);
+                                }}
+                                keyboardType="number-pad"
+                                maxLength={4}
+                            />
+                        </View>
+                    </View>
                     {errors.birthDate && (
                         <Text style={styles.errorText}>{errors.birthDate.message}</Text>
                     )}
                 </View>
-
-                {showDatePicker && (
-                    <DateTimePicker
-                        value={birthDate || new Date(2000, 0, 1)}
-                        mode="date"
-                        display={Platform.OS === 'ios' ? 'spinner' : 'default'}
-                        maximumDate={new Date()}
-                        minimumDate={new Date(1950, 0, 1)}
-                        onChange={(_event: any, selectedDate?: Date) => {
-                            setShowDatePicker(Platform.OS === 'ios');
-                            if (selectedDate) {
-                                setValue('birthDate', selectedDate);
-                            }
-                        }}
-                    />
-                )}
 
                 <Controller
                     control={control}
@@ -302,25 +329,39 @@ const styles = StyleSheet.create({
     dateLabel: {
         fontSize: 16,
         fontWeight: '600',
-        marginBottom: theme.spacing.xs,
+        marginBottom: theme.spacing.s,
         color: theme.colors.text,
     },
-    dateButton: {
-        height: 50,
-        backgroundColor: theme.colors.card,
-        borderWidth: 1,
-        borderColor: theme.colors.border,
-        borderRadius: theme.borderRadius.m,
-        paddingHorizontal: theme.spacing.m,
-        justifyContent: 'center',
+    dateInputRow: {
+        flexDirection: 'row',
+        gap: theme.spacing.s,
     },
-    dateText: {
-        fontSize: 16,
-        color: theme.colors.text,
+    dateInputWrapper: {
+        flex: 1,
+    },
+    dateInputWrapperLarge: {
+        flex: 1.5,
+    },
+    dateInputLabel: {
+        fontSize: 12,
+        color: theme.colors.textSecondary,
+        marginBottom: 4,
     },
     errorText: {
         fontSize: 14,
         color: theme.colors.error,
         marginTop: theme.spacing.xs,
+    },
+    doneButton: {
+        backgroundColor: theme.colors.primary,
+        padding: theme.spacing.m,
+        alignItems: 'center',
+        borderRadius: theme.borderRadius.m,
+        marginTop: theme.spacing.s,
+    },
+    doneButtonText: {
+        color: '#ffffff',
+        fontWeight: '600',
+        fontSize: 16,
     },
 });
