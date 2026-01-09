@@ -1,6 +1,5 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { View, Text, StyleSheet, ActivityIndicator, Alert, BackHandler, Modal, Pressable } from 'react-native';
-import { MotiView } from 'moti';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '../../../core/network/supabase/client';
 import { Question } from '../../../core/modules/database/types';
@@ -8,7 +7,7 @@ import { theme } from '../../../style/theme';
 import QuestionCard from '../../../components/design/QuestionCard';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../../../core/modules/auth/AuthContext';
-import { Audio } from 'expo-av';
+import { useAudioPlayer } from 'expo-audio';
 import * as Haptics from 'expo-haptics';
 import { badgeService } from '../../../core/services/badgeService';
 import { useLocalSearchParams, useRouter, Stack } from 'expo-router';
@@ -37,30 +36,30 @@ export default function QuizScreen() {
     const [answers, setAnswers] = useState<{ questionId: number, correct: boolean }[]>([]);
     const [soundEnabled] = useState(true);
     const [vibrationEnabled] = useState(true);
-    const soundRef = useRef<Audio.Sound | null>(null);
     const [showFeedback, setShowFeedback] = useState(false);
     const [lastAnswerCorrect, setLastAnswerCorrect] = useState(false);
     const [correctAnswer, setCorrectAnswer] = useState('');
     const [startTime] = useState<number>(Date.now());
+    const [currentSound, setCurrentSound] = useState<any>(null);
 
-    const playSound = async (isCorrect: boolean) => {
+    const successPlayer = useAudioPlayer(require('../../../../assets/sounds/success.mp3'));
+    const errorPlayer = useAudioPlayer(require('../../../../assets/sounds/error.mp3'));
+
+    const playSound = useCallback((isCorrect: boolean) => {
         if (!soundEnabled) return;
 
         try {
-            if (soundRef.current) {
-                await soundRef.current.unloadAsync();
+            if (currentSound) {
+                currentSound.pause();
             }
 
-            const soundFile = isCorrect
-                ? require('../../../../assets/sounds/success.mp3')
-                : require('../../../../assets/sounds/error.mp3');
-
-            const { sound } = await Audio.Sound.createAsync(soundFile);
-            soundRef.current = sound;
-            await sound.playAsync();
+            const player = isCorrect ? successPlayer : errorPlayer;
+            player.seekTo(0);
+            player.play();
+            setCurrentSound(player);
         } catch (e) {
         }
-    };
+    }, [soundEnabled, successPlayer, errorPlayer, currentSound]);
 
     const triggerHaptic = async (isCorrect: boolean) => {
         if (!vibrationEnabled) return;
@@ -71,14 +70,6 @@ export default function QuizScreen() {
             await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
         }
     };
-
-    useEffect(() => {
-        return () => {
-            if (soundRef.current) {
-                soundRef.current.unloadAsync();
-            }
-        };
-    }, []);
 
     const { data: questions, isLoading, error } = useQuery({
         queryKey: ['questions', quizId],
@@ -270,58 +261,32 @@ export default function QuizScreen() {
             <Modal
                 visible={showFeedback}
                 transparent={true}
-                animationType="none"
+                animationType="fade"
             >
                 <View style={styles.feedbackOverlay}>
-                    <MotiView
-                        from={{
-                            scale: 0.5,
-                            opacity: 0,
-                            translateX: 0
-                        }}
-                        animate={{
-                            scale: lastAnswerCorrect ? [1, 1.1, 1] : 1,
-                            opacity: 1,
-                            translateX: lastAnswerCorrect ? 0 : [-10, 10, -10, 10, 0]
-                        }}
-                        transition={{
-                            type: 'timing',
-                            duration: lastAnswerCorrect ? 400 : 300,
-                        }}
+                    <View
                         style={[
                             styles.feedbackCard,
                             lastAnswerCorrect ? styles.feedbackCorrect : styles.feedbackWrong
                         ]}
                     >
-                        <MotiView
-                            from={{ scale: 0 }}
-                            animate={{ scale: [1, 1.3, 1] }}
-                            transition={{ type: 'timing', duration: 500, delay: 100 }}
-                        >
+                        <View>
                             <Text style={styles.feedbackIcon}>
                                 {lastAnswerCorrect ? '✅' : '❌'}
                             </Text>
-                        </MotiView>
+                        </View>
                         <Text style={styles.feedbackTitle}>
                             {lastAnswerCorrect ? 'Correct!' : 'Helaas, fout!'}
                         </Text>
                         {!lastAnswerCorrect && (
-                            <MotiView
-                                from={{ opacity: 0, translateY: 10 }}
-                                animate={{ opacity: 1, translateY: 0 }}
-                                transition={{ type: 'timing', duration: 300, delay: 200 }}
-                            >
+                            <View>
                                 <View style={styles.correctAnswerContainer}>
                                     <Text style={styles.correctAnswerLabel}>Het juiste antwoord was:</Text>
                                     <Text style={styles.correctAnswerText}>{correctAnswer}</Text>
                                 </View>
-                            </MotiView>
+                            </View>
                         )}
-                        <MotiView
-                            from={{ opacity: 0 }}
-                            animate={{ opacity: 1 }}
-                            transition={{ type: 'timing', duration: 300, delay: 400 }}
-                        >
+                        <View>
                             <Pressable
                                 style={styles.feedbackButton}
                                 onPress={proceedToNextQuestion}
@@ -330,8 +295,8 @@ export default function QuizScreen() {
                                     {currentQuestionIndex < (questions?.length || 1) - 1 ? 'Volgende Vraag' : 'Bekijk Resultaat'}
                                 </Text>
                             </Pressable>
-                        </MotiView>
-                    </MotiView>
+                        </View>
+                    </View>
                 </View>
             </Modal>
         </SafeAreaView>
@@ -370,7 +335,7 @@ const styles = StyleSheet.create({
     },
     progressBar: {
         height: '100%',
-        backgroundColor: theme.colors.secondary,
+        backgroundColor: theme.colors.primaryLight,
     },
     feedbackOverlay: {
         flex: 1,

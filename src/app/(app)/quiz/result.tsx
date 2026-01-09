@@ -1,11 +1,11 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { theme } from '../../../style/theme';
 import Button from '../../../components/design/Button';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import { Audio } from 'expo-av';
+import { useAudioPlayer } from 'expo-audio';
 import { useLocalSearchParams, useRouter, Stack } from 'expo-router';
 
 export default function QuizResultScreen() {
@@ -17,28 +17,11 @@ export default function QuizResultScreen() {
     const correctCount = Number(params.correctCount);
     const quizTitle = params.quizTitle as string;
 
-    const soundRef = useRef<Audio.Sound | null>(null);
-
-    const playSuccessSound = async () => {
-        try {
-            const { sound } = await Audio.Sound.createAsync(
-                require('../../../../assets/sounds/success.mp3')
-            );
-            soundRef.current = sound;
-            await sound.playAsync();
-        } catch (e) {
-        }
-    };
+    const successPlayer = useAudioPlayer(require('../../../../assets/sounds/success.mp3'));
 
     useEffect(() => {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-        playSuccessSound();
-
-        return () => {
-            if (soundRef.current) {
-                soundRef.current.unloadAsync();
-            }
-        };
+        successPlayer.play();
     }, []);
 
     const percentage = Math.round((correctCount / totalQuestions) * 100) || 0;
