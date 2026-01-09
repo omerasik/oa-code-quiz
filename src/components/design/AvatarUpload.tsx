@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { View, StyleSheet, Image, Pressable, Alert, ActivityIndicator } from 'react-native';
+import React, { useState, useRef } from 'react';
+import { View, StyleSheet, Image, Pressable, Alert, ActivityIndicator, Animated } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { theme } from '../../style/theme';
 import { Ionicons } from '@expo/vector-icons';
@@ -12,6 +12,21 @@ type AvatarUploadProps = {
 const AvatarUpload = ({ onImageSelected, size = 100 }: AvatarUploadProps) => {
     const [image, setImage] = useState<string | null>(null);
     const [loading, setLoading] = useState(false);
+    const scaleAnim = useRef(new Animated.Value(1)).current;
+
+    const handlePressIn = () => {
+        Animated.spring(scaleAnim, {
+            toValue: 0.9,
+            useNativeDriver: true,
+        }).start();
+    };
+
+    const handlePressOut = () => {
+        Animated.spring(scaleAnim, {
+            toValue: 1,
+            useNativeDriver: true,
+        }).start();
+    };
 
     const pickImage = async () => {
         try {
@@ -59,16 +74,18 @@ const AvatarUpload = ({ onImageSelected, size = 100 }: AvatarUploadProps) => {
         <View style={styles.container}>
             <Pressable
                 onPress={pickImage}
-                style={({ pressed }) => [
-                    styles.avatarPlaceholder,
-                    { width: size, height: size, borderRadius: size / 2 },
-                    pressed && styles.pressed
-                ]}
+                onPressIn={handlePressIn}
+                onPressOut={handlePressOut}
             >
-                {renderContent()}
-                <View style={styles.editBadge}>
-                    <Ionicons name="pencil" size={12} color="white" />
-                </View>
+                <Animated.View style={[
+                    styles.avatarPlaceholder,
+                    { width: size, height: size, borderRadius: size / 2, transform: [{ scale: scaleAnim }] }
+                ]}>
+                    {renderContent()}
+                    <View style={styles.editBadge}>
+                        <Ionicons name="pencil" size={12} color="white" />
+                    </View>
+                </Animated.View>
             </Pressable>
         </View>
     );
@@ -111,9 +128,6 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         borderWidth: 2,
         borderColor: 'white',
-    },
-    pressed: {
-        opacity: 0.9,
     },
 });
 

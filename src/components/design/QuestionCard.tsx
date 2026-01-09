@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, Image, Pressable, ScrollView } from 'react-native';
+import React, { useState, useEffect, useRef } from 'react';
+import { View, Text, StyleSheet, Image, Pressable, ScrollView, Animated } from 'react-native';
 import { Question } from '../../core/modules/database/types';
 import { theme } from '../../style/theme';
 import Button from './Button';
@@ -16,10 +16,29 @@ const optionLabels = ['A', 'B', 'C', 'D', 'E', 'F'];
 const QuestionCard = ({ question, onAnswer, timeRemaining }: QuestionCardProps) => {
     const [inputAnswer, setInputAnswer] = useState('');
     const [selectedOption, setSelectedOption] = useState<string | null>(null);
+    
+    const fadeAnim = useRef(new Animated.Value(0)).current;
+    const slideAnim = useRef(new Animated.Value(20)).current;
 
     useEffect(() => {
         setInputAnswer('');
         setSelectedOption(null);
+        
+        fadeAnim.setValue(0);
+        slideAnim.setValue(20);
+        
+        Animated.parallel([
+            Animated.timing(fadeAnim, {
+                toValue: 1,
+                duration: 300,
+                useNativeDriver: true,
+            }),
+            Animated.timing(slideAnim, {
+                toValue: 0,
+                duration: 300,
+                useNativeDriver: true,
+            }),
+        ]).start();
     }, [question.id]);
 
     const handleSubmit = () => {
@@ -40,19 +59,24 @@ const QuestionCard = ({ question, onAnswer, timeRemaining }: QuestionCardProps) 
                 )}
             </View>
 
-            <View key={`question-${question.id}`}>
+            <Animated.View 
+                key={`question-${question.id}`}
+                style={{ opacity: fadeAnim, transform: [{ translateY: slideAnim }] }}
+            >
                 <Text style={styles.questionText}>{question.question_text}</Text>
-            </View>
+            </Animated.View>
 
             {question.image_url && (
-                <Image
-                    source={{ uri: question.image_url }}
-                    style={styles.image}
-                    resizeMode="contain"
-                />
+                <Animated.View style={{ opacity: fadeAnim }}>
+                    <Image
+                        source={{ uri: question.image_url }}
+                        style={styles.image}
+                        resizeMode="contain"
+                    />
+                </Animated.View>
             )}
 
-            <View style={styles.answerContainer}>
+            <Animated.View style={[styles.answerContainer, { opacity: fadeAnim }]}>
                 {question.type === 'multiple_choice' ? (
                     question.options?.map((option, index) => (
                         <View key={`${question.id}-option-${index}`}>
@@ -100,16 +124,16 @@ const QuestionCard = ({ question, onAnswer, timeRemaining }: QuestionCardProps) 
                         />
                     </View>
                 )}
-            </View>
+            </Animated.View>
 
-            <View>
+            <Animated.View style={{ opacity: fadeAnim }}>
                 <Button
                     title="Volgende"
                     onPress={handleSubmit}
                     disabled={question.type === 'multiple_choice' ? !selectedOption : !inputAnswer}
                     style={styles.submitButton}
                 />
-            </View>
+            </Animated.View>
         </ScrollView>
     );
 };

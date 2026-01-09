@@ -1,5 +1,5 @@
-import React from 'react';
-import { TextInput, View, Text, StyleSheet, TextInputProps } from 'react-native';
+import React, { useRef, useState } from 'react';
+import { TextInput, View, Text, StyleSheet, TextInputProps, Animated } from 'react-native';
 import { theme } from '../../style/theme';
 
 type InputProps = TextInputProps & {
@@ -8,18 +8,47 @@ type InputProps = TextInputProps & {
 };
 
 const Input = ({ label, error, style, ...props }: InputProps) => {
+    const [isFocused, setIsFocused] = useState(false);
+    const borderAnim = useRef(new Animated.Value(0)).current;
+
+    const handleFocus = () => {
+        setIsFocused(true);
+        Animated.timing(borderAnim, {
+            toValue: 1,
+            duration: 200,
+            useNativeDriver: false,
+        }).start();
+    };
+
+    const handleBlur = () => {
+        setIsFocused(false);
+        Animated.timing(borderAnim, {
+            toValue: 0,
+            duration: 200,
+            useNativeDriver: false,
+        }).start();
+    };
+
+    const borderColor = borderAnim.interpolate({
+        inputRange: [0, 1],
+        outputRange: [theme.colors.border, theme.colors.primary],
+    });
+
     return (
         <View style={styles.container}>
-            {label && <Text style={styles.label}>{label}</Text>}
-            <TextInput
-                style={[
-                    styles.input,
-                    error ? styles.inputError : null,
-                    style
-                ]}
-                placeholderTextColor={theme.colors.textSecondary}
-                {...props}
-            />
+            {label && <Text style={[styles.label, isFocused && styles.labelFocused]}>{label}</Text>}
+            <Animated.View style={[styles.inputWrapper, { borderColor: error ? theme.colors.error : borderColor }]}>
+                <TextInput
+                    style={[
+                        styles.input,
+                        style
+                    ]}
+                    placeholderTextColor={theme.colors.textSecondary}
+                    onFocus={handleFocus}
+                    onBlur={handleBlur}
+                    {...props}
+                />
+            </Animated.View>
             {error && <Text style={styles.errorText}>{error}</Text>}
         </View>
     );
@@ -36,18 +65,19 @@ const styles = StyleSheet.create({
         color: theme.colors.text,
         marginLeft: theme.spacing.s,
     },
+    labelFocused: {
+        color: theme.colors.primary,
+    },
+    inputWrapper: {
+        borderWidth: 2,
+        borderRadius: theme.borderRadius.xl,
+        backgroundColor: theme.colors.card,
+    },
     input: {
         height: 56,
-        backgroundColor: theme.colors.card,
-        borderWidth: 1,
-        borderColor: theme.colors.border,
-        borderRadius: theme.borderRadius.xl,
         paddingHorizontal: theme.spacing.l,
         fontSize: 16,
         color: theme.colors.text,
-    },
-    inputError: {
-        borderColor: theme.colors.error,
     },
     errorText: {
         fontSize: 14,

@@ -1,5 +1,5 @@
-import React from 'react';
-import { Pressable, Text, StyleSheet, ActivityIndicator, View, ViewStyle } from 'react-native';
+import React, { useRef } from 'react';
+import { Pressable, Text, StyleSheet, ActivityIndicator, View, ViewStyle, Animated } from 'react-native';
 import { theme } from '../../style/theme';
 
 type ButtonProps = {
@@ -12,6 +12,21 @@ type ButtonProps = {
 };
 
 const Button = ({ title, onPress, variant = 'primary', loading = false, disabled = false, style }: ButtonProps) => {
+    const scaleAnim = useRef(new Animated.Value(1)).current;
+
+    const handlePressIn = () => {
+        Animated.spring(scaleAnim, {
+            toValue: 0.95,
+            useNativeDriver: true,
+        }).start();
+    };
+
+    const handlePressOut = () => {
+        Animated.spring(scaleAnim, {
+            toValue: 1,
+            useNativeDriver: true,
+        }).start();
+    };
     const getBackgroundColor = () => {
         if (disabled) return theme.colors.border;
         if (variant === 'primary') return theme.colors.primary;
@@ -36,23 +51,20 @@ const Button = ({ title, onPress, variant = 'primary', loading = false, disabled
         borderWidth: variant === 'outline' ? 2 : 0,
     };
 
-    const content = (
-        <View style={[styles.button, buttonStyle, style]}>
-            {loading ? (
-                <ActivityIndicator color={getTextColor()} />
-            ) : (
-                <Text style={[styles.text, { color: getTextColor() }]}>{title}</Text>
-            )}
-        </View>
-    );
-
     return (
         <Pressable
             onPress={onPress}
+            onPressIn={handlePressIn}
+            onPressOut={handlePressOut}
             disabled={disabled || loading}
-            style={({ pressed }) => pressed && styles.pressed}
         >
-            {content}
+            <Animated.View style={[styles.button, buttonStyle, style, { transform: [{ scale: scaleAnim }] }]}>
+                {loading ? (
+                    <ActivityIndicator color={getTextColor()} />
+                ) : (
+                    <Text style={[styles.text, { color: getTextColor() }]}>{title}</Text>
+                )}
+            </Animated.View>
         </Pressable>
     );
 };
@@ -69,9 +81,6 @@ const styles = StyleSheet.create({
         fontSize: 18,
         fontWeight: 'bold',
         textAlign: 'center',
-    },
-    pressed: {
-        opacity: 0.9,
     },
 });
 

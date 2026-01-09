@@ -42,6 +42,12 @@ const Card = ({ title, subtitle, onPress, imageUrl, icon, progress, disabled, hi
                         <View style={[styles.progressBar, { width: `${progress}%` }]} />
                     </View>
                 )}
+
+                {highScore !== undefined && (
+                    <View style={styles.badgeContainer}>
+                        <Text style={styles.badgeText}>🏆 {highScore}</Text>
+                    </View>
+                )}
             </View>
         </Pressable>
     );
@@ -49,64 +55,79 @@ const Card = ({ title, subtitle, onPress, imageUrl, icon, progress, disabled, hi
 
 const styles = StyleSheet.create({
     card: {
+        flexDirection: 'row',
+        alignItems: 'center',
         backgroundColor: theme.colors.card,
-        borderRadius: theme.borderRadius.xl,
+        borderRadius: theme.borderRadius.l,
         padding: theme.spacing.m,
         marginBottom: theme.spacing.m,
         shadowColor: '#000',
-        shadowOffset: { width: 0, height: 4 },
+        shadowOffset: { width: 0, height: 2 },
         shadowOpacity: 0.05,
-        shadowRadius: 12,
-        elevation: 3,
+        shadowRadius: 8,
+        elevation: 2,
         borderWidth: 1,
-        borderColor: 'rgba(0,0,0,0.02)',
+        borderColor: theme.colors.border,
     },
     pressed: {
-        transform: [{ scale: 0.98 }],
+        opacity: 0.7,
     },
     disabled: {
         opacity: 0.6,
     },
     iconContainer: {
-        width: 60,
-        height: 60,
-        borderRadius: theme.borderRadius.l,
-        backgroundColor: '#F3F4F6',
+        width: 50,
+        height: 50,
+        borderRadius: theme.borderRadius.m,
+        backgroundColor: theme.colors.background,
         justifyContent: 'center',
         alignItems: 'center',
-        marginBottom: theme.spacing.m,
+        marginRight: theme.spacing.m,
     },
     image: {
-        width: 60,
-        height: 60,
-        borderRadius: theme.borderRadius.l,
+        width: 50,
+        height: 50,
+        borderRadius: theme.borderRadius.m,
     },
     content: {
         flex: 1,
     },
     title: {
-        fontSize: 18,
-        fontWeight: 'bold',
+        fontSize: 16,
+        fontWeight: '600',
         color: theme.colors.text,
-        marginBottom: 4,
+        marginBottom: 2,
     },
     subtitle: {
-        fontSize: 14,
+        fontSize: 13,
         color: theme.colors.textSecondary,
-        marginBottom: theme.spacing.s,
     },
     progressContainer: {
-        height: 6,
-        backgroundColor: '#F3F4F6',
-        borderRadius: 3,
-        marginTop: theme.spacing.xs,
+        height: 4,
+        backgroundColor: theme.colors.border,
+        borderRadius: 2,
+        marginTop: theme.spacing.s,
         overflow: 'hidden',
     },
     progressBar: {
         height: '100%',
-        backgroundColor: theme.colors.success,
-        borderRadius: 3,
+        backgroundColor: theme.colors.primary,
+        borderRadius: 2,
     },
+    badgeContainer: {
+        position: 'absolute',
+        top: 0,
+        right: 0,
+        backgroundColor: theme.colors.accent,
+        paddingHorizontal: theme.spacing.xs,
+        paddingVertical: 2,
+        borderRadius: theme.borderRadius.s,
+    },
+    badgeText: {
+        fontSize: 10,
+        fontWeight: 'bold',
+        color: theme.colors.accent,
+    }
 });
 
 export default Card;
