@@ -1,9 +1,21 @@
 import React from 'react';
+import { View, ActivityIndicator } from 'react-native';
 import { Tabs } from 'expo-router';
 import { theme } from '../../../style/theme';
 import { Ionicons } from '@expo/vector-icons';
+import { useAuth } from '../../../core/modules/auth/AuthContext';
 
 export default function TabLayout() {
+    const { isDocent, loading } = useAuth();
+
+    if (loading) {
+        return (
+            <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
+                <ActivityIndicator size="large" color={theme.colors.primary} />
+            </View>
+        );
+    }
+
     return (
         <Tabs
             screenOptions={{
@@ -31,6 +43,14 @@ export default function TabLayout() {
                 }}
             />
             <Tabs.Screen
+                name="students"
+                options={{
+                    title: 'Studenten',
+                    tabBarIcon: ({ color, size }) => <Ionicons name="people" size={size} color={color} />,
+                    href: isDocent ? '/(app)/(tabs)/students' : null,
+                }}
+            />
+            <Tabs.Screen
                 name="profile"
                 options={{
                     title: 'Profiel',
@@ -40,3 +60,4 @@ export default function TabLayout() {
         </Tabs>
     );
 }
+
