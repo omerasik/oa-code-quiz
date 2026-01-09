@@ -1,16 +1,20 @@
 import React from 'react';
 import { View, Text, StyleSheet, FlatList, ActivityIndicator, Alert } from 'react-native';
-import { theme } from '../style/theme';
-import { useQuizzes } from '../core/modules/quiz/useQuizzes';
-import Card from '../components/design/Card';
+import { theme } from '../../../style/theme';
+import { useQuizzes } from '../../../core/modules/quiz/useQuizzes';
+import Card from '../../../components/design/Card';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
-import { supabase } from '../core/network/supabase/client';
-import { useAuth } from '../core/modules/auth/AuthContext';
+import { supabase } from '../../../core/network/supabase/client';
+import { useAuth } from '../../../core/modules/auth/AuthContext';
+import { useLocalSearchParams, useRouter, Stack } from 'expo-router';
 
-export default function SubjectDetailScreen({ route, navigation }: any) {
-    const { subjectId, subjectName } = route.params;
+export default function SubjectDetailScreen() {
+    const { id, name } = useLocalSearchParams();
+    const subjectId = Number(id);
+    const subjectName = name as string;
+
+    const router = useRouter();
     const { user } = useAuth();
     const { data: quizzes, isLoading, error } = useQuizzes(subjectId);
 
@@ -36,10 +40,6 @@ export default function SubjectDetailScreen({ route, navigation }: any) {
         enabled: !!user,
     });
 
-    React.useLayoutEffect(() => {
-        navigation.setOptions({ title: subjectName });
-    }, [navigation, subjectName]);
-
     if (isLoading) {
         return (
             <View style={styles.center}>
@@ -56,17 +56,9 @@ export default function SubjectDetailScreen({ route, navigation }: any) {
         );
     }
 
-    const getDifficultyColor = (difficulty: string) => {
-        switch (difficulty) {
-            case 'Basic': return theme.colors.success;
-            case 'Intermediate': return theme.colors.warning;
-            case 'Advanced': return theme.colors.error;
-            default: return theme.colors.textSecondary;
-        }
-    };
-
     return (
         <SafeAreaView style={styles.container} edges={['bottom', 'left', 'right']}>
+            <Stack.Screen options={{ title: subjectName || 'Vak', headerBackTitle: 'Terug' }} />
             <View style={styles.content}>
                 <Text style={styles.title}>{subjectName}</Text>
                 <Text style={styles.subtitle}>Kies een quiz om te starten</Text>
@@ -93,7 +85,10 @@ export default function SubjectDetailScreen({ route, navigation }: any) {
                                             [{ text: 'OK' }]
                                         );
                                     } else {
-                                        navigation.navigate('Quiz', { quizId: item.id, quizTitle: item.title });
+                                        router.push({
+                                            pathname: '/(app)/quiz/[id]',
+                                            params: { id: item.id.toString(), title: item.title }
+                                        });
                                     }
                                 }}
                             />

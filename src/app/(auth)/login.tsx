@@ -3,11 +3,12 @@ import { View, Text, StyleSheet, Alert, Pressable } from 'react-native';
 import { useForm, Controller } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { supabase } from '../core/network/supabase/client';
-import { theme } from '../style/theme';
-import Button from '../components/design/Button';
-import Input from '../components/design/Input';
+import { supabase } from '../../core/network/supabase/client';
+import { theme } from '../../style/theme';
+import Button from '../../components/design/Button';
+import Input from '../../components/design/Input';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useRouter } from 'expo-router';
 
 const loginSchema = z.object({
     email: z.string().email('Ongeldig email adres'),
@@ -16,8 +17,9 @@ const loginSchema = z.object({
 
 type LoginFormData = z.infer<typeof loginSchema>;
 
-export default function LoginScreen({ navigation }: any) {
+export default function LoginScreen() {
     const [loading, setLoading] = useState(false);
+    const router = useRouter();
     const { control, handleSubmit, formState: { errors } } = useForm<LoginFormData>({
         resolver: zodResolver(loginSchema),
     });
@@ -78,7 +80,7 @@ export default function LoginScreen({ navigation }: any) {
                     style={styles.button}
                 />
 
-                <Pressable onPress={() => navigation.navigate('Register')}>
+                <Pressable onPress={() => router.push('/(auth)/register')}>
                     <Text style={styles.linkText}>
                         Nog geen account? <Text style={styles.linkBold}>Registreer hier</Text>
                     </Text>

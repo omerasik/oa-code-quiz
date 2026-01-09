@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, FlatList, ActivityIndicator, Image, RefreshControl, Pressable, ScrollView } from 'react-native';
-import { theme } from '../style/theme';
-import { supabase } from '../core/network/supabase/client';
-import { Profile, Subject } from '../core/modules/database/types';
+import { theme } from '../../../style/theme';
+import { supabase } from '../../../core/network/supabase/client';
+import { Subject } from '../../../core/modules/database/types';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useQuery } from '@tanstack/react-query';
 import { Ionicons } from '@expo/vector-icons';

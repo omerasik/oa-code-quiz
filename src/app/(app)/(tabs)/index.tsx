@@ -1,16 +1,17 @@
 import React from 'react';
 import { View, Text, StyleSheet, FlatList, ActivityIndicator, Image } from 'react-native';
-import { theme } from '../style/theme';
-import { useAuth } from '../core/modules/auth/AuthContext';
+import { theme } from '../../../style/theme';
+import { useAuth } from '../../../core/modules/auth/AuthContext';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useSubjects } from '../core/modules/subjects/useSubjects';
-import Card from '../components/design/Card';
-import { Ionicons } from '@expo/vector-icons';
+import { useSubjects } from '../../../core/modules/subjects/useSubjects';
+import Card from '../../../components/design/Card';
 import { useQuery } from '@tanstack/react-query';
-import { supabase } from '../core/network/supabase/client';
+import { supabase } from '../../../core/network/supabase/client';
+import { useRouter } from 'expo-router';
 
-export default function HomeScreen({ navigation }: any) {
+export default function HomeScreen() {
     const { user } = useAuth();
+    const router = useRouter();
     const { data: subjects, isLoading, error } = useSubjects();
 
     const { data: profile } = useQuery({
@@ -114,7 +115,10 @@ export default function HomeScreen({ navigation }: any) {
                             imageUrl={item.image_url}
                             icon="school"
                             progress={userProgress?.[item.id] || 0}
-                            onPress={() => navigation.navigate('SubjectDetail', { subjectId: item.id, subjectName: item.name })}
+                            onPress={() => router.push({
+                                pathname: '/(app)/subject/[id]',
+                                params: { id: item.id, name: item.name }
+                            })}
                         />
                     )}
                     contentContainerStyle={styles.listContent}

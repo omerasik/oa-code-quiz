@@ -1,20 +1,28 @@
 import React, { useEffect, useRef } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { theme } from '../style/theme';
-import Button from '../components/design/Button';
+import { theme } from '../../../style/theme';
+import Button from '../../../components/design/Button';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { Audio } from 'expo-av';
+import { useLocalSearchParams, useRouter, Stack } from 'expo-router';
 
-export default function QuizResultScreen({ route, navigation }: any) {
-    const { score, totalQuestions, correctCount, quizTitle } = route.params;
+export default function QuizResultScreen() {
+    const params = useLocalSearchParams();
+    const router = useRouter();
+
+    const score = Number(params.score);
+    const totalQuestions = Number(params.totalQuestions);
+    const correctCount = Number(params.correctCount);
+    const quizTitle = params.quizTitle as string;
+
     const soundRef = useRef<Audio.Sound | null>(null);
 
     const playSuccessSound = async () => {
         try {
             const { sound } = await Audio.Sound.createAsync(
-                require('../../assets/sounds/success.mp3')
+                require('../../../../assets/sounds/success.mp3')
             );
             soundRef.current = sound;
             await sound.playAsync();
@@ -37,6 +45,7 @@ export default function QuizResultScreen({ route, navigation }: any) {
 
     return (
         <SafeAreaView style={styles.container}>
+            <Stack.Screen options={{ headerShown: false }} />
             <View style={styles.content}>
                 <Ionicons name="trophy" size={80} color={theme.colors.warning} style={{ marginBottom: 20 }} />
 
@@ -61,7 +70,7 @@ export default function QuizResultScreen({ route, navigation }: any) {
 
                 <Button
                     title="Terug naar Home"
-                    onPress={() => navigation.popToTop()}
+                    onPress={() => router.navigate('/(app)/(tabs)')}
                     style={styles.button}
                 />
             </View>

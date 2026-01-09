@@ -1,15 +1,16 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { View, Text, StyleSheet, ActivityIndicator, Alert, BackHandler, Modal, Pressable } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
-import { supabase } from '../core/network/supabase/client';
-import { Question } from '../core/modules/database/types';
-import { theme } from '../style/theme';
-import QuestionCard from '../components/design/QuestionCard';
+import { supabase } from '../../../core/network/supabase/client';
+import { Question } from '../../../core/modules/database/types';
+import { theme } from '../../../style/theme';
+import QuestionCard from '../../../components/design/QuestionCard';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useAuth } from '../core/modules/auth/AuthContext';
+import { useAuth } from '../../../core/modules/auth/AuthContext';
 import { Audio } from 'expo-av';
 import * as Haptics from 'expo-haptics';
-import { badgeService } from '../core/services/badgeService';
+import { badgeService } from '../../../core/services/badgeService';
+import { useLocalSearchParams, useRouter, Stack } from 'expo-router';
 
 const fetchQuestions = async (quizId: number) => {
     const { data, error } = await supabase
@@ -21,8 +22,11 @@ const fetchQuestions = async (quizId: number) => {
     return data as Question[];
 };
 
-export default function QuizScreen({ route, navigation }: any) {
-    const { quizId, quizTitle } = route.params;
+export default function QuizScreen() {
+    const { id, title } = useLocalSearchParams();
+    const quizId = Number(id);
+    const quizTitle = title as string;
+    const router = useRouter();
     const { user } = useAuth();
 
     const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
@@ -30,13 +34,13 @@ export default function QuizScreen({ route, navigation }: any) {
     const [gameStatus, setGameStatus] = useState<'loading' | 'playing' | 'finished'>('loading');
     const [timeLeft, setTimeLeft] = useState(30);
     const [answers, setAnswers] = useState<{ questionId: number, correct: boolean }[]>([]);
-    const [soundEnabled, setSoundEnabled] = useState(true);
-    const [vibrationEnabled, setVibrationEnabled] = useState(true);
+    const [soundEnabled] = useState(true);
+    const [vibrationEnabled] = useState(true);
     const soundRef = useRef<Audio.Sound | null>(null);
     const [showFeedback, setShowFeedback] = useState(false);
     const [lastAnswerCorrect, setLastAnswerCorrect] = useState(false);
     const [correctAnswer, setCorrectAnswer] = useState('');
-    const [startTime, setStartTime] = useState<number>(Date.now());
+    const [startTime] = useState<number>(Date.now());
 
     const playSound = async (isCorrect: boolean) => {
         if (!soundEnabled) return;
@@ -47,8 +51,8 @@ export default function QuizScreen({ route, navigation }: any) {
             }
 
             const soundFile = isCorrect
-                ? require('../../assets/sounds/success.mp3')
-                : require('../../assets/sounds/error.mp3');
+                ? require('../../../../assets/sounds/success.mp3')
+                : require('../../../../assets/sounds/error.mp3');
 
             const { sound } = await Audio.Sound.createAsync(soundFile);
             soundRef.current = sound;
@@ -80,7 +84,6 @@ export default function QuizScreen({ route, navigation }: any) {
         queryFn: () => fetchQuestions(quizId),
     });
 
-
     useEffect(() => {
         let interval: NodeJS.Timeout;
         if (gameStatus === 'playing' && timeLeft > 0) {
@@ -99,7 +102,7 @@ export default function QuizScreen({ route, navigation }: any) {
             setTimeLeft(questions[0].time_limit_seconds || 30);
         } else if (questions && questions.length === 0 && gameStatus === 'loading') {
             Alert.alert("Oeps", "Geen vragen gevonden voor deze quiz.", [
-                { text: "Terug", onPress: () => navigation.goBack() }
+                { text: "Terug", onPress: () => router.back() }
             ]);
         }
     }, [questions, gameStatus]);
@@ -108,13 +111,13 @@ export default function QuizScreen({ route, navigation }: any) {
         const backAction = () => {
             Alert.alert("Quiz Stoppen?", "Je voortgang gaat verloren!", [
                 { text: "Verder Spelen", onPress: () => null, style: "cancel" },
-                { text: "Stoppen", onPress: () => navigation.goBack() }
+                { text: "Stoppen", onPress: () => router.back() }
             ]);
             return true;
         };
         const backHandler = BackHandler.addEventListener("hardwareBackPress", backAction);
         return () => backHandler.remove();
-    }, [navigation]);
+    }, []);
 
     const handleAnswerTimeOut = () => {
         handleAnswer(null);
@@ -125,7 +128,6 @@ export default function QuizScreen({ route, navigation }: any) {
 
         const currentQ = questions[currentQuestionIndex];
         let isCorrect = false;
-
 
         if (givenAnswer) {
             if (currentQ.type === 'multiple_choice') {
@@ -163,7 +165,6 @@ export default function QuizScreen({ route, navigation }: any) {
             setCurrentQuestionIndex(prev => prev + 1);
             setTimeLeft(questions[currentQuestionIndex + 1].time_limit_seconds || 30);
         } else {
-            const correctCount = answers.filter(a => a.correct).length + (lastAnswerCorrect ? 1 : 0);
             finishQuiz(score, [...answers, { questionId: questions[currentQuestionIndex].id, correct: lastAnswerCorrect }]);
         }
     };
@@ -209,11 +210,14 @@ export default function QuizScreen({ route, navigation }: any) {
         } catch (e) {
         }
 
-        navigation.replace('QuizResult', {
-            score: finalScore,
-            totalQuestions: questions?.length || 0,
-            correctCount: finalAnswers.filter((a: any) => a.correct).length,
-            quizTitle
+        router.replace({
+            pathname: '/(app)/quiz/result',
+            params: {
+                score: finalScore.toString(),
+                totalQuestions: (questions?.length || 0).toString(),
+                correctCount: finalAnswers.filter((a: any) => a.correct).length.toString(),
+                quizTitle: quizTitle
+            }
         });
     };
 
@@ -229,6 +233,7 @@ export default function QuizScreen({ route, navigation }: any) {
 
     return (
         <SafeAreaView style={styles.container}>
+            <Stack.Screen options={{ headerShown: false }} />
             <View style={styles.header}>
                 <Text style={styles.headerTitle}>{quizTitle}</Text>
                 <Text style={styles.score}>Score: {score}</Text>

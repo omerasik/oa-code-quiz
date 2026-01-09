@@ -3,14 +3,15 @@ import { View, Text, StyleSheet, Alert, ScrollView, Pressable, Platform } from '
 import { useForm, Controller } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { supabase } from '../core/network/supabase/client';
-import { theme } from '../style/theme';
-import Button from '../components/design/Button';
-import Input from '../components/design/Input';
-import AvatarUpload from '../components/design/AvatarUpload';
+import { supabase } from '../../core/network/supabase/client';
+import { theme } from '../../style/theme';
+import Button from '../../components/design/Button';
+import Input from '../../components/design/Input';
+import AvatarUpload from '../../components/design/AvatarUpload';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { decode } from 'base64-arraybuffer';
 import DateTimePicker from '@react-native-community/datetimepicker';
+import { useRouter } from 'expo-router';
 
 const registerSchema = z.object({
     firstName: z.string().min(2, 'Voornaam is verplicht'),
@@ -27,7 +28,8 @@ const registerSchema = z.object({
 
 type RegisterFormData = z.infer<typeof registerSchema>;
 
-export default function RegisterScreen({ navigation }: any) {
+export default function RegisterScreen() {
+    const router = useRouter();
     const [loading, setLoading] = useState(false);
     const [avatarBase64, setAvatarBase64] = useState<string | null>(null);
     const [showDatePicker, setShowDatePicker] = useState(false);
@@ -46,7 +48,7 @@ export default function RegisterScreen({ navigation }: any) {
 
         try {
             const fileName = `${userId}/${Date.now()}.jpg`;
-            const { data, error } = await supabase.storage
+            const { error } = await supabase.storage
                 .from('avatars')
                 .upload(fileName, decode(avatarBase64), {
                     contentType: 'image/jpeg',
@@ -61,7 +63,7 @@ export default function RegisterScreen({ navigation }: any) {
 
             return publicUrlData.publicUrl;
         } catch (error) {
-                        return null;
+            return null;
         }
     };
 
@@ -245,7 +247,7 @@ export default function RegisterScreen({ navigation }: any) {
                 <Button
                     title="Terug naar Login"
                     variant="ghost"
-                    onPress={() => navigation.goBack()}
+                    onPress={() => router.back()}
                     style={styles.ghostButton}
                 />
             </ScrollView>
