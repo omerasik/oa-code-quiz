@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, Image, Pressable, ScrollView } from 'react-native';
-import { MotiView } from 'moti';
 import { Question } from '../../core/modules/database/types';
 import { theme } from '../../style/theme';
 import Button from './Button';
@@ -11,6 +10,8 @@ type QuestionCardProps = {
     onAnswer: (answer: string) => void;
     timeRemaining?: number;
 };
+
+const optionLabels = ['A', 'B', 'C', 'D', 'E', 'F'];
 
 const QuestionCard = ({ question, onAnswer, timeRemaining }: QuestionCardProps) => {
     const [inputAnswer, setInputAnswer] = useState('');
@@ -33,60 +34,28 @@ const QuestionCard = ({ question, onAnswer, timeRemaining }: QuestionCardProps) 
         <ScrollView contentContainerStyle={styles.container}>
             <View style={styles.timerContainer}>
                 {timeRemaining !== undefined && (
-                    <MotiView
-                        animate={{
-                            scale: timeRemaining < 10 ? [1, 1.1, 1] : 1,
-                        }}
-                        transition={{
-                            type: 'timing',
-                            duration: 500,
-                            loop: timeRemaining < 10,
-                        }}
-                    >
-                        <Text style={[styles.timerText, timeRemaining < 10 && styles.timerDanger]}>
-                            ⏱️ {timeRemaining}s
-                        </Text>
-                    </MotiView>
+                    <View style={[styles.timerBadge, timeRemaining < 10 && styles.timerBadgeDanger]}>
+                        <Text style={styles.timerText}>{timeRemaining}s</Text>
+                    </View>
                 )}
             </View>
 
-            <MotiView
-                key={`question-${question.id}`}
-                from={{ opacity: 0, translateY: 30 }}
-                animate={{ opacity: 1, translateY: 0 }}
-                transition={{ type: 'timing', duration: 400 }}
-            >
+            <View key={`question-${question.id}`}>
                 <Text style={styles.questionText}>{question.question_text}</Text>
-            </MotiView>
+            </View>
 
             {question.image_url && (
-                <MotiView
-                    key={`image-${question.id}`}
-                    from={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    transition={{ type: 'timing', duration: 300, delay: 200 }}
-                >
-                    <Image
-                        source={{ uri: question.image_url }}
-                        style={styles.image}
-                        resizeMode="contain"
-                    />
-                </MotiView>
+                <Image
+                    source={{ uri: question.image_url }}
+                    style={styles.image}
+                    resizeMode="contain"
+                />
             )}
 
             <View style={styles.answerContainer}>
                 {question.type === 'multiple_choice' ? (
                     question.options?.map((option, index) => (
-                        <MotiView
-                            key={`${question.id}-option-${index}`}
-                            from={{ opacity: 0, translateX: -30 }}
-                            animate={{ opacity: 1, translateX: 0 }}
-                            transition={{
-                                type: 'timing',
-                                duration: 300,
-                                delay: 300 + index * 100,
-                            }}
-                        >
+                        <View key={`${question.id}-option-${index}`}>
                             <Pressable
                                 style={({ pressed }) => [
                                     styles.optionButton,
@@ -95,52 +64,52 @@ const QuestionCard = ({ question, onAnswer, timeRemaining }: QuestionCardProps) 
                                 ]}
                                 onPress={() => setSelectedOption(option)}
                             >
-                                <MotiView
-                                    animate={{
-                                        scale: selectedOption === option ? [1, 1.02, 1] : 1,
-                                    }}
-                                    transition={{ type: 'timing', duration: 200 }}
-                                >
-                                    <Text
-                                        style={[
-                                            styles.optionText,
-                                            selectedOption === option && styles.optionTextSelected
-                                        ]}
-                                    >
-                                        {option}
+                                <View style={[
+                                    styles.optionLabel,
+                                    selectedOption === option && styles.optionLabelSelected
+                                ]}>
+                                    <Text style={[
+                                        styles.optionLabelText,
+                                        selectedOption === option && styles.optionLabelTextSelected
+                                    ]}>
+                                        {optionLabels[index]}
                                     </Text>
-                                </MotiView>
+                                </View>
+                                <Text
+                                    style={[
+                                        styles.optionText,
+                                        selectedOption === option && styles.optionTextSelected
+                                    ]}
+                                >
+                                    {option}
+                                </Text>
+                                {selectedOption === option && (
+                                    <View style={styles.checkmark}>
+                                        <Text style={styles.checkmarkText}>✓</Text>
+                                    </View>
+                                )}
                             </Pressable>
-                        </MotiView>
+                        </View>
                     ))
                 ) : (
-                    <MotiView
-                        key={`input-${question.id}`}
-                        from={{ opacity: 0, translateY: 20 }}
-                        animate={{ opacity: 1, translateY: 0 }}
-                        transition={{ type: 'timing', duration: 300, delay: 300 }}
-                    >
+                    <View key={`input-${question.id}`}>
                         <Input
                             placeholder="Typ je antwoord hier..."
                             value={inputAnswer}
                             onChangeText={setInputAnswer}
                         />
-                    </MotiView>
+                    </View>
                 )}
             </View>
 
-            <MotiView
-                from={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                transition={{ type: 'timing', duration: 300, delay: 600 }}
-            >
+            <View>
                 <Button
-                    title="Volgende Vraag"
+                    title="Volgende"
                     onPress={handleSubmit}
                     disabled={question.type === 'multiple_choice' ? !selectedOption : !inputAnswer}
                     style={styles.submitButton}
                 />
-            </MotiView>
+            </View>
         </ScrollView>
     );
 };
@@ -153,49 +122,93 @@ const styles = StyleSheet.create({
         alignItems: 'flex-end',
         marginBottom: theme.spacing.m,
     },
-    timerText: {
-        ...theme.typography.h3,
-        color: theme.colors.primary,
+    timerBadge: {
+        backgroundColor: theme.colors.accent,
+        paddingHorizontal: theme.spacing.m,
+        paddingVertical: theme.spacing.xs,
+        borderRadius: theme.borderRadius.round,
     },
-    timerDanger: {
-        color: theme.colors.error,
+    timerBadgeDanger: {
+        backgroundColor: theme.colors.error,
+    },
+    timerText: {
+        fontSize: 16,
+        fontWeight: '700',
+        color: theme.colors.primary,
     },
     questionText: {
         ...theme.typography.h2,
-        marginBottom: theme.spacing.m,
+        marginBottom: theme.spacing.l,
+        lineHeight: 32,
     },
     image: {
         width: '100%',
         height: 200,
-        marginBottom: theme.spacing.m,
-        borderRadius: theme.borderRadius.m,
-        backgroundColor: '#eee',
+        marginBottom: theme.spacing.l,
+        borderRadius: theme.borderRadius.l,
+        backgroundColor: theme.colors.border,
     },
     answerContainer: {
         marginBottom: theme.spacing.l,
     },
     optionButton: {
+        flexDirection: 'row',
+        alignItems: 'center',
         padding: theme.spacing.m,
         backgroundColor: theme.colors.card,
-        borderWidth: 1,
+        borderWidth: 2,
         borderColor: theme.colors.border,
-        borderRadius: theme.borderRadius.m,
+        borderRadius: theme.borderRadius.l,
         marginBottom: theme.spacing.s,
     },
     optionSelected: {
         backgroundColor: theme.colors.primary,
         borderColor: theme.colors.primary,
     },
+    optionLabel: {
+        width: 36,
+        height: 36,
+        borderRadius: theme.borderRadius.s,
+        backgroundColor: theme.colors.background,
+        justifyContent: 'center',
+        alignItems: 'center',
+        marginRight: theme.spacing.m,
+    },
+    optionLabelSelected: {
+        backgroundColor: 'rgba(255,255,255,0.2)',
+    },
+    optionLabelText: {
+        fontSize: 16,
+        fontWeight: '700',
+        color: theme.colors.primary,
+    },
+    optionLabelTextSelected: {
+        color: '#ffffff',
+    },
     optionText: {
+        flex: 1,
         fontSize: 16,
         color: theme.colors.text,
     },
     optionTextSelected: {
         color: '#ffffff',
-        fontWeight: 'bold',
+        fontWeight: '600',
     },
     optionPressed: {
         opacity: 0.9,
+    },
+    checkmark: {
+        width: 28,
+        height: 28,
+        borderRadius: 14,
+        backgroundColor: 'rgba(255,255,255,0.3)',
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    checkmarkText: {
+        color: '#ffffff',
+        fontSize: 16,
+        fontWeight: 'bold',
     },
     submitButton: {
         marginTop: theme.spacing.s,

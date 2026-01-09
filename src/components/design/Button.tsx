@@ -15,7 +15,7 @@ const Button = ({ title, onPress, variant = 'primary', loading = false, disabled
     const getBackgroundColor = () => {
         if (disabled) return theme.colors.border;
         if (variant === 'primary') return theme.colors.primary;
-        if (variant === 'secondary') return theme.colors.secondary;
+        if (variant === 'secondary') return theme.colors.accent;
         if (variant === 'outline') return 'transparent';
         if (variant === 'ghost') return 'transparent';
         return theme.colors.primary;
@@ -24,7 +24,7 @@ const Button = ({ title, onPress, variant = 'primary', loading = false, disabled
     const getTextColor = () => {
         if (disabled) return theme.colors.textSecondary;
         if (variant === 'primary') return '#ffffff';
-        if (variant === 'secondary') return '#ffffff';
+        if (variant === 'secondary') return theme.colors.primary;
         if (variant === 'outline') return theme.colors.primary;
         if (variant === 'ghost') return theme.colors.textSecondary;
         return '#ffffff';
@@ -59,15 +59,15 @@ const Button = ({ title, onPress, variant = 'primary', loading = false, disabled
 
 const styles = StyleSheet.create({
     button: {
-        height: 50,
-        borderRadius: theme.borderRadius.m,
+        height: 56,
+        borderRadius: theme.borderRadius.xl,
         justifyContent: 'center',
         alignItems: 'center',
         paddingHorizontal: theme.spacing.l,
     },
     text: {
-        fontSize: 16,
-        fontWeight: '600',
+        fontSize: 18,
+        fontWeight: 'bold',
         textAlign: 'center',
     },
     pressed: {
@@ -76,4 +76,3 @@ const styles = StyleSheet.create({
 });
 
 export default Button;
-

@@ -34,14 +34,15 @@ const styles = StyleSheet.create({
         fontWeight: '600',
         marginBottom: theme.spacing.xs,
         color: theme.colors.text,
+        marginLeft: theme.spacing.s,
     },
     input: {
-        height: 50,
+        height: 56,
         backgroundColor: theme.colors.card,
         borderWidth: 1,
         borderColor: theme.colors.border,
-        borderRadius: theme.borderRadius.m,
-        paddingHorizontal: theme.spacing.m,
+        borderRadius: theme.borderRadius.xl,
+        paddingHorizontal: theme.spacing.l,
         fontSize: 16,
         color: theme.colors.text,
     },
@@ -52,6 +53,7 @@ const styles = StyleSheet.create({
         fontSize: 14,
         color: theme.colors.error,
         marginTop: theme.spacing.xs,
+        marginLeft: theme.spacing.s,
     },
 });
 
