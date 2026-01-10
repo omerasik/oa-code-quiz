@@ -1,11 +1,17 @@
-import React, { useState } from 'react';
-import { View, Text, StyleSheet, FlatList, ActivityIndicator, Image, RefreshControl, Pressable, ScrollView } from 'react-native';
+import React, { useState, useEffect } from 'react';
+import { View, Text, StyleSheet, FlatList, ActivityIndicator, Image, RefreshControl, Pressable, ScrollView, LayoutAnimation, Platform, UIManager } from 'react-native';
 import { theme } from '../../../style/theme';
 import { supabase } from '../../../core/network/supabase/client';
 import { Subject } from '../../../core/modules/database/types';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useQuery } from '@tanstack/react-query';
 import { Ionicons } from '@expo/vector-icons';
+
+if (Platform.OS === 'android') {
+    if (UIManager.setLayoutAnimationEnabledExperimental) {
+        UIManager.setLayoutAnimationEnabledExperimental(true);
+    }
+}
 
 type LeaderboardEntry = {
     user_id: string;
@@ -56,23 +62,26 @@ export default function LeaderboardScreen() {
                 const { data: profiles } = await supabase
                     .from('profiles')
                     .select('id, full_name, avatar_url')
-                    .in('id', userIds);
+                    .in('id', userIds)
+                    .eq('role', 'student');
 
                 const result: LeaderboardEntry[] = userIds.map(userId => {
                     const profile = profiles?.find((p: any) => p.id === userId);
+                    if (!profile) return null;
                     return {
                         user_id: userId,
-                        full_name: profile?.full_name || 'Anoniem',
-                        avatar_url: profile?.avatar_url || null,
+                        full_name: profile.full_name || 'Anoniem',
+                        avatar_url: profile.avatar_url || null,
                         total_score: userScores[userId],
                     };
-                });
+                }).filter((item): item is LeaderboardEntry => item !== null);
 
                 return result.sort((a, b) => b.total_score - a.total_score).slice(0, 10);
             } else {
                 const { data, error } = await supabase
                     .from('profiles')
                     .select('id, full_name, avatar_url, total_score')
+                    .eq('role', 'student')
                     .order('total_score', { ascending: false })
                     .limit(10);
 
@@ -86,6 +95,10 @@ export default function LeaderboardScreen() {
             }
         },
     });
+
+    useEffect(() => {
+        LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    }, [leaders, selectedSubject]);
 
     const renderItem = ({ item, index }: { item: LeaderboardEntry; index: number }) => {
         let iconColor: string = theme.colors.textSecondary;
@@ -192,11 +205,14 @@ const styles = StyleSheet.create({
     filterButton: {
         paddingHorizontal: theme.spacing.m,
         paddingVertical: theme.spacing.s,
-        borderRadius: theme.borderRadius.xl,
+        borderRadius: theme.borderRadius.m,
         backgroundColor: theme.colors.card,
         marginRight: theme.spacing.s,
         borderWidth: 1,
         borderColor: theme.colors.border,
+        justifyContent: 'center',
+        alignItems: 'center',
+        minWidth: 80,
     },
     filterButtonActive: {
         backgroundColor: theme.colors.primary,
@@ -205,6 +221,8 @@ const styles = StyleSheet.create({
     filterText: {
         fontSize: 14,
         color: theme.colors.text,
+        textAlign: 'center',
+        fontWeight: '500',
     },
     filterTextActive: {
         color: '#ffffff',
