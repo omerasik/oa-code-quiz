@@ -12,7 +12,14 @@ import { useRouter } from 'expo-router';
 export default function HomeScreen() {
     const { user } = useAuth();
     const router = useRouter();
-    const { data: subjects, isLoading, error } = useSubjects();
+    const { data: subjects, isLoading, error, refetch } = useSubjects();
+    const [refreshing, setRefreshing] = React.useState(false);
+
+    const onRefresh = React.useCallback(async () => {
+        setRefreshing(true);
+        await refetch();
+        setRefreshing(false);
+    }, [refetch]);
 
     const { data: profile } = useQuery({
         queryKey: ['profile', user?.id],
@@ -102,7 +109,7 @@ export default function HomeScreen() {
         <SafeAreaView style={styles.container}>
             <View style={styles.header}>
                 <View>
-                    <Text style={styles.greeting}>Hallo, {profile?.full_name?.split(' ')[0] || user?.user_metadata?.full_name?.split(' ')[0] || 'Student'}!</Text>
+                    <Text style={styles.greeting}>Hallo, {profile?.first_name || user?.user_metadata?.first_name || 'Student'}!</Text>
                     <Text style={styles.subtitle}>Klaar om te leren?</Text>
                 </View>
                 <Image
@@ -113,7 +120,7 @@ export default function HomeScreen() {
 
             <View style={styles.scoreCard}>
                 <Text style={styles.scoreLabel}>Jouw Totale Score</Text>
-                <Text style={styles.scoreValue}>{profile?.total_score || 0} ptn</Text>
+                <Text style={styles.scoreValue}>{profile?.total_score || 0} Punten</Text>
             </View>
 
             <View style={styles.content}>
@@ -122,6 +129,8 @@ export default function HomeScreen() {
                 <FlatList
                     data={subjects}
                     keyExtractor={(item) => item.id.toString()}
+                    refreshing={refreshing}
+                    onRefresh={onRefresh}
                     renderItem={({ item }) => (
                         <Card
                             title={item.name}
