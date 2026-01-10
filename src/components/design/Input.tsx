@@ -29,15 +29,23 @@ const Input = ({ label, error, style, ...props }: InputProps) => {
         }).start();
     };
 
-    const borderColor = borderAnim.interpolate({
-        inputRange: [0, 1],
-        outputRange: [theme.colors.border, theme.colors.primary],
-    });
+
 
     return (
         <View style={styles.container}>
             {label && <Text style={[styles.label, isFocused && styles.labelFocused]}>{label}</Text>}
-            <Animated.View style={[styles.inputWrapper, { borderColor: error ? theme.colors.error : borderColor }]}>
+            <View
+                style={[
+                    styles.inputWrapper,
+                    {
+                        borderColor: error
+                            ? theme.colors.error
+                            : isFocused
+                                ? theme.colors.primary
+                                : theme.colors.border
+                    }
+                ]}
+            >
                 <TextInput
                     style={[
                         styles.input,
@@ -48,7 +56,7 @@ const Input = ({ label, error, style, ...props }: InputProps) => {
                     onBlur={handleBlur}
                     {...props}
                 />
-            </Animated.View>
+            </View>
             {error && <Text style={styles.errorText}>{error}</Text>}
         </View>
     );
