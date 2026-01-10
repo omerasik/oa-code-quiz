@@ -131,9 +131,7 @@ export default function QuizScreen() {
 
         let points = 0;
         if (isCorrect) {
-            const basePoints = 10;
-            const speedBonus = Math.ceil(timeLeft / 2);
-            points = basePoints + speedBonus;
+            points = 10;
             setScore(prev => prev + points);
         }
 
@@ -185,7 +183,7 @@ export default function QuizScreen() {
                     user_id: user.id,
                     quiz_id: quizId,
                     score: finalScore,
-                    max_score: questions?.length ? questions.length * 25 : 100,
+                    max_score: questions?.length ? questions.length * 10 : 100,
                     is_completed: true
                 });
 
@@ -206,7 +204,7 @@ export default function QuizScreen() {
                     user.id,
                     quizId,
                     finalScore,
-                    questions?.length ? questions.length * 25 : 100,
+                    questions?.length ? questions.length * 10 : 100,
                     timeSpentSeconds
                 );
 

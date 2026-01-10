@@ -24,13 +24,11 @@ export const badgeService = {
                 .eq('id', userId)
                 .single();
 
-            if (profile && (profile.total_score || 0) >= 500) {
+            if (profile && (profile.total_score || 0) >= 300) {
                 await badgeService.awardBadge(userId, 'Quiz Master', awardedBadges);
             }
 
-            if (timeSpentSeconds < 30) {
-                await badgeService.awardBadge(userId, 'Snelheidsduivel', awardedBadges);
-            }
+
 
             return awardedBadges;
 
