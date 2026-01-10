@@ -149,7 +149,7 @@ const styles = StyleSheet.create({
     badgeText: {
         fontSize: 10,
         fontWeight: 'bold',
-        color: theme.colors.accent,
+        color: theme.colors.primary,
     }
 });
 

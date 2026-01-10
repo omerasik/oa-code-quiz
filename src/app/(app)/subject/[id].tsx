@@ -89,6 +89,7 @@ export default function SubjectDetailScreen() {
                                 title={item.title}
                                 subtitle={item.description || item.difficulty}
                                 icon="help-circle-outline"
+                                highScore={highScore}
                                 onPress={() => {
                                     if (isCompleted) {
                                         router.push({

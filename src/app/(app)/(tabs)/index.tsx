@@ -35,7 +35,7 @@ export default function HomeScreen() {
 
             const { data: attempts } = await supabase
                 .from('user_quiz_attempts')
-                .select('quiz_id, quizzes(subject_id)')
+                .select('quiz_id, score, quizzes(subject_id)')
                 .eq('user_id', user.id)
                 .eq('is_completed', true);
 
@@ -61,6 +61,8 @@ export default function HomeScreen() {
             });
 
             const progress: Record<number, number> = {};
+            const subjectScores: Record<number, number> = {};
+
             Object.keys(subjectQuizCount).forEach((subjectId) => {
                 const id = parseInt(subjectId);
                 const total = subjectQuizCount[id] || 0;
@@ -68,7 +70,14 @@ export default function HomeScreen() {
                 progress[id] = total > 0 ? Math.round((completed / total) * 100) : 0;
             });
 
-            return progress;
+            attempts?.forEach((a: any) => {
+                const subjectId = a.quizzes?.subject_id;
+                if (subjectId) {
+                    subjectScores[subjectId] = (subjectScores[subjectId] || 0) + (a.score || 0);
+                }
+            });
+
+            return { progress, subjectScores };
         },
         enabled: !!user,
     });
@@ -102,6 +111,11 @@ export default function HomeScreen() {
                 />
             </View>
 
+            <View style={styles.scoreCard}>
+                <Text style={styles.scoreLabel}>Jouw Totale Score</Text>
+                <Text style={styles.scoreValue}>{profile?.total_score || 0} ptn</Text>
+            </View>
+
             <View style={styles.content}>
                 <Text style={styles.sectionTitle}>Jouw Vakken</Text>
 
@@ -114,7 +128,8 @@ export default function HomeScreen() {
                             subtitle={item.description || 'Geen beschrijving'}
                             imageUrl={item.image_url}
                             icon="school"
-                            progress={userProgress?.[item.id] || 0}
+                            progress={userProgress?.progress?.[item.id] || 0}
+                            highScore={userProgress?.subjectScores?.[item.id] || 0}
                             onPress={() => router.push({
                                 pathname: '/(app)/subject/[id]',
                                 params: { id: item.id, name: item.name }
@@ -172,4 +187,22 @@ const styles = StyleSheet.create({
     listContent: {
         paddingBottom: theme.spacing.l,
     },
+    scoreCard: {
+        marginHorizontal: theme.spacing.l,
+        marginBottom: theme.spacing.m,
+        backgroundColor: theme.colors.primary,
+        padding: theme.spacing.m,
+        borderRadius: theme.borderRadius.m,
+        alignItems: 'center',
+    },
+    scoreLabel: {
+        ...theme.typography.caption,
+        color: 'rgba(255,255,255,0.8)',
+        marginBottom: 4,
+    },
+    scoreValue: {
+        ...theme.typography.h1,
+        color: '#FFFFFF',
+        fontSize: 32,
+    }
 });

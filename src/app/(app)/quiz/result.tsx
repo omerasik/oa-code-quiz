@@ -45,10 +45,6 @@ export default function QuizResultScreen() {
                         <Text style={styles.statValue}>{correctCount}/{totalQuestions}</Text>
                         <Text style={styles.statLabel}>Juist</Text>
                     </View>
-                    <View style={styles.stat}>
-                        <Text style={styles.statValue}>{percentage}%</Text>
-                        <Text style={styles.statLabel}>Nauwkeurigheid</Text>
-                    </View>
                 </View>
 
                 <Button
