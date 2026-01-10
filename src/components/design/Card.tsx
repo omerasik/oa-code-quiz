@@ -1,6 +1,6 @@
 import React from 'react';
 import { Pressable, Text, StyleSheet, View, Image, Animated } from 'react-native';
-import { theme } from '../../style/theme';
+import { theme } from '@style/theme';
 import { Ionicons } from '@expo/vector-icons';
 
 type CardProps = {

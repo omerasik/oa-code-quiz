@@ -1,16 +1,16 @@
 import React, { useState, useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { View, Text, StyleSheet, ScrollView, Alert, Switch, KeyboardAvoidingView, Platform } from 'react-native';
-import { theme } from '../../../style/theme';
-import { useAuth } from '../../../core/modules/auth/AuthContext';
+import { theme } from '@style/theme';
+import { useAuth } from '@core/modules/auth/AuthContext';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Button from '../../../components/design/Button';
-import Input from '../../../components/design/Input';
-import AvatarUpload from '../../../components/design/AvatarUpload';
-import { supabase } from '../../../core/network/supabase/client';
+import Button from '@design/Button';
+import Input from '@design/Input';
+import AvatarUpload from '@design/AvatarUpload';
+import { supabase } from '@core/network/supabase/client';
 import { decode } from 'base64-arraybuffer';
-import { UserBadge } from '../../../core/modules/database/types';
-import { notificationService } from '../../../core/services/notificationService';
+import { UserBadge } from '@core/modules/database/types';
+import { notificationService } from '@core/services/notificationService';
 
 export default function ProfileScreen() {
     const { user, signOut } = useAuth();

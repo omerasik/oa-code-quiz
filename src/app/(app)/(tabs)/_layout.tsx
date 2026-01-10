@@ -1,9 +1,9 @@
 import React from 'react';
 import { View, ActivityIndicator } from 'react-native';
 import { Tabs } from 'expo-router';
-import { theme } from '../../../style/theme';
+import { theme } from '@style/theme';
 import { Ionicons } from '@expo/vector-icons';
-import { useAuth } from '../../../core/modules/auth/AuthContext';
+import { useAuth } from '@core/modules/auth/AuthContext';
 
 export default function TabLayout() {
     const { isDocent, loading } = useAuth();

@@ -3,10 +3,10 @@ import { View, Text, StyleSheet, Alert, Pressable, KeyboardAvoidingView, Platfor
 import { useForm, Controller } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { supabase } from '../../core/network/supabase/client';
-import { theme } from '../../style/theme';
-import Button from '../../components/design/Button';
-import Input from '../../components/design/Input';
+import { supabase } from '@core/network/supabase/client';
+import { theme } from '@style/theme';
+import Button from '@design/Button';
+import Input from '@design/Input';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 

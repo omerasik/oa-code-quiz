@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
-import { supabase } from '../../network/supabase/client';
-import { Subject } from '../database/types';
+import { supabase } from '@core/network/supabase/client';
+import { Subject } from '@core/modules/database/types';
 
 export const useSubjects = () => {
     return useQuery({

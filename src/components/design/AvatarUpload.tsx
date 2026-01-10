@@ -1,7 +1,7 @@
 import React, { useState, useRef } from 'react';
 import { View, StyleSheet, Image, Pressable, Alert, ActivityIndicator, Animated } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
-import { theme } from '../../style/theme';
+import { theme } from '@style/theme';
 import { Ionicons } from '@expo/vector-icons';
 
 type AvatarUploadProps = {
@@ -120,7 +120,7 @@ const styles = StyleSheet.create({
         position: 'absolute',
         bottom: 0,
         right: 0,
-        backgroundColor: theme.colors.secondary,
+        backgroundColor: theme.colors.primary,
         width: 24,
         height: 24,
         borderRadius: 12,

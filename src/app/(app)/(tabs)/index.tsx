@@ -1,12 +1,12 @@
 import React from 'react';
 import { View, Text, StyleSheet, FlatList, ActivityIndicator, Image } from 'react-native';
-import { theme } from '../../../style/theme';
-import { useAuth } from '../../../core/modules/auth/AuthContext';
+import { theme } from '@style/theme';
+import { useAuth } from '@core/modules/auth/AuthContext';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useSubjects } from '../../../core/modules/subjects/useSubjects';
-import Card from '../../../components/design/Card';
+import { useSubjects } from '@core/modules/subjects/useSubjects';
+import Card from '@design/Card';
 import { useQuery } from '@tanstack/react-query';
-import { supabase } from '../../../core/network/supabase/client';
+import { supabase } from '@core/network/supabase/client';
 import { useRouter } from 'expo-router';
 
 export default function HomeScreen() {

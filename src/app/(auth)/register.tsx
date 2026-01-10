@@ -3,12 +3,12 @@ import { View, Text, StyleSheet, Alert, ScrollView, KeyboardAvoidingView, Platfo
 import { useForm, Controller } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { supabase } from '../../core/network/supabase/client';
-import { getRoleFromEmail } from '../../core/modules/auth/AuthContext';
-import { theme } from '../../style/theme';
-import Button from '../../components/design/Button';
-import Input from '../../components/design/Input';
-import AvatarUpload from '../../components/design/AvatarUpload';
+import { supabase } from '@core/network/supabase/client';
+import { getRoleFromEmail } from '@core/modules/auth/AuthContext';
+import { theme } from '@style/theme';
+import Button from '@design/Button';
+import Input from '@design/Input';
+import AvatarUpload from '@design/AvatarUpload';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { decode } from 'base64-arraybuffer';
 import { useRouter } from 'expo-router';

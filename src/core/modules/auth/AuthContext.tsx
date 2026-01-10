@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { Session, User } from '@supabase/supabase-js';
-import { supabase } from '../../network/supabase/client';
-import { UserRole } from '../database/types';
+import { supabase } from '@core/network/supabase/client';
+import { UserRole } from '@core/modules/database/types';
 
 type AuthContextType = {
     session: Session | null;

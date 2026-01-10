@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { TextInput, View, Text, StyleSheet, TextInputProps, Animated } from 'react-native';
-import { theme } from '../../style/theme';
+import { theme } from '@style/theme';
 
 type InputProps = TextInputProps & {
     label?: string;

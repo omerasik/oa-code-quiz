@@ -1,6 +1,6 @@
 import React, { useRef } from 'react';
 import { Pressable, Text, StyleSheet, ActivityIndicator, View, ViewStyle, Animated } from 'react-native';
-import { theme } from '../../style/theme';
+import { theme } from '@style/theme';
 
 type ButtonProps = {
     title: string;

@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, FlatList, Image, ActivityIndicator, KeyboardAvoidingView, Platform } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
-import { supabase } from '../../../core/network/supabase/client';
-import { theme } from '../../../style/theme';
+import { supabase } from '@core/network/supabase/client';
+import { theme } from '@style/theme';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useAuth } from '../../../core/modules/auth/AuthContext';
-import { Profile, Subject } from '../../../core/modules/database/types';
-import Input from '../../../components/design/Input';
+import { useAuth } from '@core/modules/auth/AuthContext';
+import { Profile, Subject } from '@core/modules/database/types';
+import Input from '@design/Input';
 import { Ionicons } from '@expo/vector-icons';
 
 type StudentWithScores = Profile & {

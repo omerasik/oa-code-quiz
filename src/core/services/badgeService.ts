@@ -1,4 +1,4 @@
-import { supabase } from '../network/supabase/client';
+import { supabase } from '@core/network/supabase/client';
 
 export const badgeService = {
     checkAndAwardBadges: async (userId: string, quizId: number, score: number, maxScore: number, timeSpentSeconds: number) => {
@@ -33,7 +33,7 @@ export const badgeService = {
             return awardedBadges;
 
         } catch (e) {
-            console.error('Badge check failed', e);
+            // Badge check failed silently
             return [];
         }
     },

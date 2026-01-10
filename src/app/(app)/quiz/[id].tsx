@@ -1,15 +1,15 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { View, Text, StyleSheet, ActivityIndicator, Alert, BackHandler, Modal, Pressable } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
-import { supabase } from '../../../core/network/supabase/client';
-import { Question } from '../../../core/modules/database/types';
-import { theme } from '../../../style/theme';
-import QuestionCard from '../../../components/design/QuestionCard';
+import { supabase } from '@core/network/supabase/client';
+import { Question } from '@core/modules/database/types';
+import { theme } from '@style/theme';
+import QuestionCard from '@design/QuestionCard';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useAuth } from '../../../core/modules/auth/AuthContext';
+import { useAuth } from '@core/modules/auth/AuthContext';
 import { useAudioPlayer } from 'expo-audio';
 import * as Haptics from 'expo-haptics';
-import { badgeService } from '../../../core/services/badgeService';
+import { badgeService } from '@core/services/badgeService';
 import { useLocalSearchParams, useRouter, Stack } from 'expo-router';
 
 const fetchQuestions = async (quizId: number) => {

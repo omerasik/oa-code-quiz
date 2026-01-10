@@ -2,12 +2,12 @@ import React from 'react';
 import { View, Text, StyleSheet, ScrollView, ActivityIndicator } from 'react-native';
 import { useLocalSearchParams, useRouter, Stack } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { theme } from '../../../../style/theme';
-import { supabase } from '../../../../core/network/supabase/client';
+import { theme } from '@style/theme';
+import { supabase } from '@core/network/supabase/client';
 import { useQuery } from '@tanstack/react-query';
-import { useAuth } from '../../../../core/modules/auth/AuthContext';
+import { useAuth } from '@core/modules/auth/AuthContext';
 import { Ionicons } from '@expo/vector-icons';
-import Button from '../../../../components/design/Button';
+import Button from '@design/Button';
 
 export default function QuizReviewScreen() {
     const { id, title } = useLocalSearchParams();

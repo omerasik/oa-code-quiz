@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { View, Text, StyleSheet, Image, Pressable, ScrollView, Animated, KeyboardAvoidingView, Platform } from 'react-native';
-import { Question } from '../../core/modules/database/types';
-import { theme } from '../../style/theme';
+import { Question } from '@core/modules/database/types';
+import { theme } from '@style/theme';
 import Button from './Button';
 import Input from './Input';
 

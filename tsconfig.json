@@ -6,7 +6,7 @@
     "paths": {
       "@design/*": ["src/components/design/*"],
       "@core/*": ["src/core/*"],
-      "@screens/*": ["src/screens/*"]
+      "@style/*": ["src/style/*"]
     }
   }
 }

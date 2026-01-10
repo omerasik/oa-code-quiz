@@ -1,12 +1,12 @@
 import React from 'react';
 import { View, Text, StyleSheet, FlatList, ActivityIndicator, Alert } from 'react-native';
-import { theme } from '../../../style/theme';
-import { useQuizzes } from '../../../core/modules/quiz/useQuizzes';
-import Card from '../../../components/design/Card';
+import { theme } from '@style/theme';
+import { useQuizzes } from '@core/modules/quiz/useQuizzes';
+import Card from '@design/Card';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useQuery } from '@tanstack/react-query';
-import { supabase } from '../../../core/network/supabase/client';
-import { useAuth } from '../../../core/modules/auth/AuthContext';
+import { supabase } from '@core/network/supabase/client';
+import { useAuth } from '@core/modules/auth/AuthContext';
 import { useLocalSearchParams, useRouter, Stack } from 'expo-router';
 
 export default function SubjectDetailScreen() {

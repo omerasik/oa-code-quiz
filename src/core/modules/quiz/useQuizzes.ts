@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
-import { supabase } from '../../network/supabase/client';
-import { Quiz } from '../database/types';
+import { supabase } from '@core/network/supabase/client';
+import { Quiz } from '@core/modules/database/types';
 
 export const useQuizzes = (subjectId: number) => {
     return useQuery({
