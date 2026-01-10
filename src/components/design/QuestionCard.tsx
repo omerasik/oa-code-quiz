@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, Image, Pressable, ScrollView, Animated } from 'react-native';
+import { View, Text, StyleSheet, Image, Pressable, ScrollView, Animated, KeyboardAvoidingView, Platform } from 'react-native';
 import { Question } from '../../core/modules/database/types';
 import { theme } from '../../style/theme';
 import Button from './Button';
@@ -16,17 +16,17 @@ const optionLabels = ['A', 'B', 'C', 'D', 'E', 'F'];
 const QuestionCard = ({ question, onAnswer, timeRemaining }: QuestionCardProps) => {
     const [inputAnswer, setInputAnswer] = useState('');
     const [selectedOption, setSelectedOption] = useState<string | null>(null);
-    
+
     const fadeAnim = useRef(new Animated.Value(0)).current;
     const slideAnim = useRef(new Animated.Value(20)).current;
 
     useEffect(() => {
         setInputAnswer('');
         setSelectedOption(null);
-        
+
         fadeAnim.setValue(0);
         slideAnim.setValue(20);
-        
+
         Animated.parallel([
             Animated.timing(fadeAnim, {
                 toValue: 1,
@@ -50,91 +50,99 @@ const QuestionCard = ({ question, onAnswer, timeRemaining }: QuestionCardProps) 
     };
 
     return (
-        <ScrollView contentContainerStyle={styles.container}>
-            <View style={styles.timerContainer}>
-                {timeRemaining !== undefined && (
-                    <View style={[styles.timerBadge, timeRemaining < 10 && styles.timerBadgeDanger]}>
-                        <Text style={styles.timerText}>{timeRemaining}s</Text>
-                    </View>
-                )}
-            </View>
-
-            <Animated.View 
-                key={`question-${question.id}`}
-                style={{ opacity: fadeAnim, transform: [{ translateY: slideAnim }] }}
-            >
-                <Text style={styles.questionText}>{question.question_text}</Text>
-            </Animated.View>
-
-            {question.image_url && (
-                <Animated.View style={{ opacity: fadeAnim }}>
-                    <Image
-                        source={{ uri: question.image_url }}
-                        style={styles.image}
-                        resizeMode="contain"
-                    />
-                </Animated.View>
-            )}
-
-            <Animated.View style={[styles.answerContainer, { opacity: fadeAnim }]}>
-                {question.type === 'multiple_choice' ? (
-                    question.options?.map((option, index) => (
-                        <View key={`${question.id}-option-${index}`}>
-                            <Pressable
-                                style={({ pressed }) => [
-                                    styles.optionButton,
-                                    selectedOption === option && styles.optionSelected,
-                                    pressed && styles.optionPressed
-                                ]}
-                                onPress={() => setSelectedOption(option)}
-                            >
-                                <View style={[
-                                    styles.optionLabel,
-                                    selectedOption === option && styles.optionLabelSelected
-                                ]}>
-                                    <Text style={[
-                                        styles.optionLabelText,
-                                        selectedOption === option && styles.optionLabelTextSelected
-                                    ]}>
-                                        {optionLabels[index]}
-                                    </Text>
-                                </View>
-                                <Text
-                                    style={[
-                                        styles.optionText,
-                                        selectedOption === option && styles.optionTextSelected
-                                    ]}
-                                >
-                                    {option}
-                                </Text>
-                                {selectedOption === option && (
-                                    <View style={styles.checkmark}>
-                                        <Text style={styles.checkmarkText}>✓</Text>
-                                    </View>
-                                )}
-                            </Pressable>
+        <KeyboardAvoidingView
+            behavior={Platform.OS === "ios" ? "padding" : "height"}
+            style={{ flex: 1 }}
+            keyboardVerticalOffset={100} // Adjust for header
+        >
+            <ScrollView contentContainerStyle={styles.container}>
+                <View style={styles.timerContainer}>
+                    {timeRemaining !== undefined && (
+                        <View style={[styles.timerBadge, timeRemaining < 10 && styles.timerBadgeDanger]}>
+                            <Text style={styles.timerText}>{timeRemaining}s</Text>
                         </View>
-                    ))
+                    )}
+                </View>
+
+                <Animated.View
+                    key={`question-${question.id}`}
+                    style={{ opacity: fadeAnim, transform: [{ translateY: slideAnim }] }}
+                >
+                    <Text style={styles.questionText}>{question.question_text}</Text>
+                </Animated.View>
+
+                {question.image_url && (
+                    <Animated.View style={{ opacity: fadeAnim }}>
+                        <Image
+                            source={{ uri: question.image_url }}
+                            style={styles.image}
+                            resizeMode="contain"
+                        />
+                    </Animated.View>
+                )}
+
+                {question.type === 'multiple_choice' ? (
+                    <Animated.View style={[styles.answerContainer, { opacity: fadeAnim }]}>
+                        {question.options?.map((option, index) => (
+                            <View key={`${question.id}-option-${index}`}>
+                                <Pressable
+                                    style={({ pressed }) => [
+                                        styles.optionButton,
+                                        selectedOption === option && styles.optionSelected,
+                                        pressed && styles.optionPressed
+                                    ]}
+                                    onPress={() => setSelectedOption(option)}
+                                >
+                                    <View style={[
+                                        styles.optionLabel,
+                                        selectedOption === option && styles.optionLabelSelected
+                                    ]}>
+                                        <Text style={[
+                                            styles.optionLabelText,
+                                            selectedOption === option && styles.optionLabelTextSelected
+                                        ]}>
+                                            {optionLabels[index]}
+                                        </Text>
+                                    </View>
+                                    <Text
+                                        style={[
+                                            styles.optionText,
+                                            selectedOption === option && styles.optionTextSelected
+                                        ]}
+                                    >
+                                        {option}
+                                    </Text>
+                                    {selectedOption === option && (
+                                        <View style={styles.checkmark}>
+                                            <Text style={styles.checkmarkText}>✓</Text>
+                                        </View>
+                                    )}
+                                </Pressable>
+                            </View>
+                        ))}
+                    </Animated.View>
                 ) : (
-                    <View key={`input-${question.id}`}>
+                    <View key={`input-${question.id}`} style={styles.answerContainer}>
                         <Input
                             placeholder="Typ je antwoord hier..."
                             value={inputAnswer}
                             onChangeText={setInputAnswer}
+                            autoFocus={true}
+                            editable={true}
                         />
                     </View>
                 )}
-            </Animated.View>
 
-            <Animated.View style={{ opacity: fadeAnim }}>
-                <Button
-                    title="Volgende"
-                    onPress={handleSubmit}
-                    disabled={question.type === 'multiple_choice' ? !selectedOption : !inputAnswer}
-                    style={styles.submitButton}
-                />
-            </Animated.View>
-        </ScrollView>
+                <Animated.View style={{ opacity: fadeAnim }}>
+                    <Button
+                        title="Volgende"
+                        onPress={handleSubmit}
+                        disabled={question.type === 'multiple_choice' ? !selectedOption : !inputAnswer}
+                        style={styles.submitButton}
+                    />
+                </Animated.View>
+            </ScrollView>
+        </KeyboardAvoidingView>
     );
 };
 

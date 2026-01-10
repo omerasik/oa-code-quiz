@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, FlatList, Image, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, FlatList, Image, ActivityIndicator, KeyboardAvoidingView, Platform } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '../../../core/network/supabase/client';
 import { theme } from '../../../style/theme';
@@ -27,7 +27,7 @@ const fetchStudentsWithScores = async () => {
         .from('profiles')
         .select('*')
         .eq('role', 'student')
-        .order('full_name');
+        .order('first_name');
 
     if (studentsError) throw studentsError;
 
@@ -87,9 +87,10 @@ export default function StudentsScreen() {
         enabled: isDocent,
     });
 
-    const displayedStudents = students?.filter(student =>
-        student.full_name?.toLowerCase().includes(search.toLowerCase())
-    ) || [];
+    const displayedStudents = students?.filter(student => {
+        const fullName = `${student.first_name || ''} ${student.last_name || ''}`;
+        return fullName.toLowerCase().includes(search.toLowerCase());
+    }) || [];
 
     if (!isDocent) {
         return (
@@ -129,12 +130,14 @@ export default function StudentsScreen() {
                 ) : (
                     <View style={styles.avatarPlaceholder}>
                         <Text style={styles.avatarText}>
-                            {(item.full_name || 'S').charAt(0).toUpperCase()}
+                            {((item.first_name || '') + ' ' + (item.last_name || '')).trim().charAt(0).toUpperCase() || 'S'}
                         </Text>
                     </View>
                 )}
                 <View style={styles.studentInfo}>
-                    <Text style={styles.studentName}>{item.full_name || 'Onbekend'}</Text>
+                    <Text style={styles.studentName}>
+                        {((item.first_name || '') + ' ' + (item.last_name || '')).trim() || 'Onbekend'}
+                    </Text>
                 </View>
                 <View style={styles.totalScoreBox}>
                     <Text style={styles.totalScoreValue}>{item.total_score || 0}</Text>
@@ -167,29 +170,35 @@ export default function StudentsScreen() {
                 </Text>
             </View>
 
-            <View style={styles.searchContainer}>
-                <Input
-                    label=""
-                    placeholder="Zoek student..."
-                    value={search}
-                    onChangeText={setSearch}
-                />
-            </View>
+            <KeyboardAvoidingView
+                behavior={Platform.OS === "ios" ? "padding" : "height"}
+                style={{ flex: 1 }}
+                keyboardVerticalOffset={0}
+            >
+                <View style={styles.searchContainer}>
+                    <Input
+                        label=""
+                        placeholder="Zoek student..."
+                        value={search}
+                        onChangeText={setSearch}
+                    />
+                </View>
 
-            <FlatList
-                data={displayedStudents}
-                keyExtractor={(item) => item.id}
-                renderItem={renderStudent}
-                contentContainerStyle={styles.listContent}
-                ListEmptyComponent={
-                    <View style={styles.emptyContainer}>
-                        <Ionicons name="people" size={48} color={theme.colors.textSecondary} style={{ marginBottom: theme.spacing.m }} />
-                        <Text style={styles.emptyText}>
-                            {search ? 'Geen studenten gevonden met deze naam' : 'Nog geen studenten geregistreerd'}
-                        </Text>
-                    </View>
-                }
-            />
+                <FlatList
+                    data={displayedStudents}
+                    keyExtractor={(item) => item.id}
+                    renderItem={renderStudent}
+                    contentContainerStyle={styles.listContent}
+                    ListEmptyComponent={
+                        <View style={styles.emptyContainer}>
+                            <Ionicons name="people" size={48} color={theme.colors.textSecondary} style={{ marginBottom: theme.spacing.m }} />
+                            <Text style={styles.emptyText}>
+                                {search ? 'Geen studenten gevonden met deze naam' : 'Nog geen studenten geregistreerd'}
+                            </Text>
+                        </View>
+                    }
+                />
+            </KeyboardAvoidingView>
         </SafeAreaView>
     );
 }

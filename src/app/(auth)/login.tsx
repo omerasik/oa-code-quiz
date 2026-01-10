@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, Alert, Pressable } from 'react-native';
+import { View, Text, StyleSheet, Alert, Pressable, KeyboardAvoidingView, Platform } from 'react-native';
 import { useForm, Controller } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -39,53 +39,58 @@ export default function LoginScreen() {
 
     return (
         <SafeAreaView style={styles.container}>
-            <View style={styles.content}>
-                <Text style={styles.title}>Welkom Terug!</Text>
-                <Text style={styles.subtitle}>Login om je quiz skills te testen.</Text>
+            <KeyboardAvoidingView
+                behavior={Platform.OS === "ios" ? "padding" : "height"}
+                style={{ flex: 1 }}
+            >
+                <View style={styles.content}>
+                    <Text style={styles.title}>Welkom Terug!</Text>
+                    <Text style={styles.subtitle}>Login om je quiz skills te testen.</Text>
 
-                <Controller
-                    control={control}
-                    name="email"
-                    render={({ field: { onChange, value } }) => (
-                        <Input
-                            label="Email"
-                            placeholder="omerasik@student.arteveldehs.be"
-                            value={value}
-                            onChangeText={onChange}
-                            error={errors.email?.message}
-                            autoCapitalize="none"
-                        />
-                    )}
-                />
+                    <Controller
+                        control={control}
+                        name="email"
+                        render={({ field: { onChange, value } }) => (
+                            <Input
+                                label="Email"
+                                placeholder="omerasik@student.arteveldehs.be"
+                                value={value}
+                                onChangeText={onChange}
+                                error={errors.email?.message}
+                                autoCapitalize="none"
+                            />
+                        )}
+                    />
 
-                <Controller
-                    control={control}
-                    name="password"
-                    render={({ field: { onChange, value } }) => (
-                        <Input
-                            label="Wachtwoord"
-                            placeholder="******"
-                            value={value}
-                            onChangeText={onChange}
-                            error={errors.password?.message}
-                            secureTextEntry
-                        />
-                    )}
-                />
+                    <Controller
+                        control={control}
+                        name="password"
+                        render={({ field: { onChange, value } }) => (
+                            <Input
+                                label="Wachtwoord"
+                                placeholder="******"
+                                value={value}
+                                onChangeText={onChange}
+                                error={errors.password?.message}
+                                secureTextEntry
+                            />
+                        )}
+                    />
 
-                <Button
-                    title="Inloggen"
-                    onPress={handleSubmit(onLogin)}
-                    loading={loading}
-                    style={styles.button}
-                />
+                    <Button
+                        title="Inloggen"
+                        onPress={handleSubmit(onLogin)}
+                        loading={loading}
+                        style={styles.button}
+                    />
 
-                <Pressable onPress={() => router.push('/(auth)/register')}>
-                    <Text style={styles.linkText}>
-                        Nog geen account? <Text style={styles.linkBold}>Registreer hier</Text>
-                    </Text>
-                </Pressable>
-            </View>
+                    <Pressable onPress={() => router.push('/(auth)/register')}>
+                        <Text style={styles.linkText}>
+                            Nog geen account? <Text style={styles.linkBold}>Registreer hier</Text>
+                        </Text>
+                    </Pressable>
+                </View>
+            </KeyboardAvoidingView>
         </SafeAreaView>
     );
 }
