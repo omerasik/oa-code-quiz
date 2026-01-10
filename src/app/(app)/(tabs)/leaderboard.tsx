@@ -16,6 +16,7 @@ if (Platform.OS === 'android') {
 type LeaderboardEntry = {
     user_id: string;
     full_name: string;
+    nickname: string | null;
     avatar_url: string | null;
     total_score: number;
 };
@@ -61,7 +62,7 @@ export default function LeaderboardScreen() {
 
                 const { data: profiles } = await supabase
                     .from('profiles')
-                    .select('id, full_name, avatar_url')
+                    .select('id, full_name, nickname, avatar_url')
                     .in('id', userIds)
                     .eq('role', 'student');
 
@@ -71,6 +72,7 @@ export default function LeaderboardScreen() {
                     return {
                         user_id: userId,
                         full_name: profile.full_name || 'Anoniem',
+                        nickname: profile.nickname || null,
                         avatar_url: profile.avatar_url || null,
                         total_score: userScores[userId],
                     };
@@ -80,7 +82,7 @@ export default function LeaderboardScreen() {
             } else {
                 const { data, error } = await supabase
                     .from('profiles')
-                    .select('id, full_name, avatar_url, total_score')
+                    .select('id, full_name, nickname, avatar_url, total_score')
                     .eq('role', 'student')
                     .order('total_score', { ascending: false })
                     .limit(10);
@@ -89,6 +91,7 @@ export default function LeaderboardScreen() {
                 return (data || []).map((p: any) => ({
                     user_id: p.id,
                     full_name: p.full_name || 'Anoniem',
+                    nickname: p.nickname || null,
                     avatar_url: p.avatar_url,
                     total_score: p.total_score || 0,
                 }));
@@ -128,7 +131,7 @@ export default function LeaderboardScreen() {
                 />
 
                 <View style={styles.info}>
-                    <Text style={styles.name}>{item.full_name}</Text>
+                    <Text style={styles.name}>{item.nickname || item.full_name}</Text>
                 </View>
 
                 <View style={styles.scoreContainer}>

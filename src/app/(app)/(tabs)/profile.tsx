@@ -15,6 +15,7 @@ export default function ProfileScreen() {
     const { user, signOut } = useAuth();
     const [loading, setLoading] = useState(false);
     const [fullName, setFullName] = useState(user?.user_metadata?.full_name || '');
+    const [nickname, setNickname] = useState(user?.user_metadata?.nickname || '');
     const [password, setPassword] = useState('');
 
     const [soundEnabled, setSoundEnabled] = useState(true);
@@ -40,7 +41,7 @@ export default function ProfileScreen() {
         setLoading(true);
         try {
             const updates: any = {
-                data: { full_name: fullName }
+                data: { nickname: nickname }
             };
 
             if (password.length > 0) {
@@ -49,7 +50,7 @@ export default function ProfileScreen() {
 
             const { error } = await supabase.auth.updateUser(updates);
 
-            await supabase.from('profiles').update({ full_name: fullName }).eq('id', user?.id);
+            await supabase.from('profiles').update({ nickname: nickname }).eq('id', user?.id);
 
             if (error) throw error;
             Alert.alert('Succes', 'Profiel bijgewerkt!');
@@ -115,6 +116,7 @@ export default function ProfileScreen() {
                                     <View key={userBadge.id} style={styles.badgeItem}>
                                         <Text style={styles.badgeIcon}>{userBadge.badge?.icon}</Text>
                                         <Text style={styles.badgeName}>{userBadge.badge?.name}</Text>
+                                        <Text style={styles.badgeDescription}>{userBadge.badge?.description}</Text>
                                     </View>
                                 ))}
                             </View>
@@ -125,9 +127,9 @@ export default function ProfileScreen() {
                 <View style={styles.section}>
                     <Text style={styles.sectionTitle}>Gegevens</Text>
                     <Input
-                        label="Naam"
-                        value={fullName}
-                        onChangeText={setFullName}
+                        label="Nickname"
+                        value={nickname}
+                        onChangeText={setNickname}
                     />
                     <Input
                         label="Nieuw Wachtwoord (Optioneel)"
@@ -241,10 +243,8 @@ const styles = StyleSheet.create({
     },
     badgeItem: {
         alignItems: 'center',
-        backgroundColor: theme.colors.background,
-        padding: theme.spacing.s,
-        borderRadius: theme.borderRadius.m,
-        width: 80,
+        width: 100,
+        marginBottom: theme.spacing.s,
     },
     badgeIcon: {
         fontSize: 32,
@@ -255,5 +255,12 @@ const styles = StyleSheet.create({
         textAlign: 'center',
         color: theme.colors.text,
         fontWeight: 'bold',
+        marginBottom: 2,
+    },
+    badgeDescription: {
+        fontSize: 10,
+        textAlign: 'center',
+        color: theme.colors.textSecondary,
+        lineHeight: 12,
     },
 });
