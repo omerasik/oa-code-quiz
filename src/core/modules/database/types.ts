@@ -11,10 +11,13 @@ export type UserRole = 'student' | 'docent';
 export interface Profile {
     id: string;
     username: string | null;
-    full_name: string | null;
+    first_name: string | null;
+    last_name: string | null;
     nickname: string | null;
     avatar_url: string | null;
+    birth_date: string | null;
     updated_at: string | null;
+    created_at: string | null;
     total_score: number | null;
     role: UserRole;
 }
@@ -75,6 +78,7 @@ export interface Badge {
     description: string;
     icon: string;
     criteria?: any;
+    created_at?: string;
 }
 
 export interface UserBadge {
