@@ -148,7 +148,7 @@ export default function RegisterScreen() {
                     render={({ field: { onChange, value } }) => (
                         <Input
                             label="Voornaam"
-                            placeholder="Jan"
+                            placeholder="Omer"
                             value={value}
                             onChangeText={onChange}
                             error={errors.firstName?.message}
@@ -162,7 +162,7 @@ export default function RegisterScreen() {
                     render={({ field: { onChange, value } }) => (
                         <Input
                             label="Achternaam"
-                            placeholder="Jansen"
+                            placeholder="Asik"
                             value={value}
                             onChangeText={onChange}
                             error={errors.lastName?.message}
@@ -176,7 +176,7 @@ export default function RegisterScreen() {
                     render={({ field: { onChange, value } }) => (
                         <Input
                             label="Nickname"
-                            placeholder="JanJ"
+                            placeholder="omera"
                             value={value}
                             onChangeText={onChange}
                             error={errors.nickname?.message}
@@ -238,7 +238,7 @@ export default function RegisterScreen() {
                     render={({ field: { onChange, value } }) => (
                         <Input
                             label="Email"
-                            placeholder="student@arteveldehs.be"
+                            placeholder="omerasik@student.arteveldehs.be"
                             value={value}
                             onChangeText={onChange}
                             error={errors.email?.message}

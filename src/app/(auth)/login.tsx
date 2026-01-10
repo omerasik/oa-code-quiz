@@ -49,7 +49,7 @@ export default function LoginScreen() {
                     render={({ field: { onChange, value } }) => (
                         <Input
                             label="Email"
-                            placeholder="docent@arteveldehs.be"
+                            placeholder="omerasik@student.arteveldehs.be"
                             value={value}
                             onChangeText={onChange}
                             error={errors.email?.message}
