@@ -6,7 +6,8 @@
     "start": "expo start",
     "android": "expo start --android",
     "ios": "expo start --ios",
-    "web": "expo start --web"
+    "web": "expo start --web",
+    "build": "eas build --local"
   },
   "dependencies": {
     "@expo/metro-runtime": "~6.1.2",
@@ -23,6 +24,7 @@
     "expo": "~54.0.30",
     "expo-audio": "~1.1.1",
     "expo-constants": "~18.0.13",
+    "expo-dev-client": "~6.0.20",
     "expo-file-system": "^19.0.21",
     "expo-haptics": "^15.0.8",
     "expo-image-picker": "^17.0.10",

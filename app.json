@@ -22,7 +22,12 @@
         "backgroundColor": "#ffffff"
       },
       "edgeToEdgeEnabled": true,
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "permissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.MODIFY_AUDIO_SETTINGS"
+      ],
+      "package": "com.omerasik.oaquiz"
     },
     "web": {
       "favicon": "./assets/images/favicon.png"
@@ -36,6 +41,14 @@
         }
       ],
       "expo-audio"
-    ]
+    ],
+    "extra": {
+      "router": {
+        "root": "./src/app"
+      },
+      "eas": {
+        "projectId": "cea0e1d4-5bd5-4803-b7c3-a40bdab9cc5d"
+      }
+    }
   }
 }
