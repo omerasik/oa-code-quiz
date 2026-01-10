@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { View, Text, StyleSheet, FlatList, Image, ActivityIndicator } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '../../../core/network/supabase/client';
@@ -6,6 +6,8 @@ import { theme } from '../../../style/theme';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../../../core/modules/auth/AuthContext';
 import { Profile, Subject } from '../../../core/modules/database/types';
+import Input from '../../../components/design/Input';
+import { Ionicons } from '@expo/vector-icons';
 
 type StudentWithScores = Profile & {
     subjectScores: Record<string, number>;
@@ -71,6 +73,7 @@ const fetchStudentsWithScores = async () => {
 
 export default function StudentsScreen() {
     const { isDocent } = useAuth();
+    const [search, setSearch] = useState('');
 
     const { data: subjects } = useQuery({
         queryKey: ['subjects'],
@@ -83,6 +86,10 @@ export default function StudentsScreen() {
         queryFn: fetchStudentsWithScores,
         enabled: isDocent,
     });
+
+    const displayedStudents = students?.filter(student =>
+        student.full_name?.toLowerCase().includes(search.toLowerCase())
+    ) || [];
 
     if (!isDocent) {
         return (
@@ -160,15 +167,26 @@ export default function StudentsScreen() {
                 </Text>
             </View>
 
+            <View style={styles.searchContainer}>
+                <Input
+                    label=""
+                    placeholder="Zoek student..."
+                    value={search}
+                    onChangeText={setSearch}
+                />
+            </View>
+
             <FlatList
-                data={students}
+                data={displayedStudents}
                 keyExtractor={(item) => item.id}
                 renderItem={renderStudent}
                 contentContainerStyle={styles.listContent}
                 ListEmptyComponent={
                     <View style={styles.emptyContainer}>
-                        <Text style={styles.emptyIcon}>👥</Text>
-                        <Text style={styles.emptyText}>Nog geen studenten geregistreerd</Text>
+                        <Ionicons name="people" size={48} color={theme.colors.textSecondary} style={{ marginBottom: theme.spacing.m }} />
+                        <Text style={styles.emptyText}>
+                            {search ? 'Geen studenten gevonden met deze naam' : 'Nog geen studenten geregistreerd'}
+                        </Text>
                     </View>
                 }
             />
@@ -200,6 +218,11 @@ const styles = StyleSheet.create({
         ...theme.typography.body,
         color: 'rgba(255, 255, 255, 0.8)',
         marginTop: theme.spacing.xs,
+    },
+    searchContainer: {
+        paddingHorizontal: theme.spacing.l,
+        paddingTop: theme.spacing.m,
+        backgroundColor: theme.colors.background,
     },
     listContent: {
         padding: theme.spacing.m,
@@ -263,26 +286,31 @@ const styles = StyleSheet.create({
     scoresGrid: {
         flexDirection: 'row',
         flexWrap: 'wrap',
-        padding: theme.spacing.s,
+        padding: theme.spacing.m,
         backgroundColor: theme.colors.background,
+        gap: theme.spacing.s,
     },
     scoreItem: {
-        width: '50%',
-        flexDirection: 'row',
-        justifyContent: 'space-between',
+        width: '48%', // 2 columns with gap
+        backgroundColor: theme.colors.card,
+        padding: theme.spacing.s,
+        borderRadius: theme.borderRadius.m,
+        borderWidth: 1,
+        borderColor: theme.colors.border,
         alignItems: 'center',
-        paddingVertical: theme.spacing.xs,
-        paddingHorizontal: theme.spacing.s,
+        justifyContent: 'center',
+        flexDirection: 'column', // Stack vertically
     },
     subjectName: {
-        fontSize: 13,
-        color: theme.colors.text,
-        flex: 1,
+        fontSize: 12,
+        color: theme.colors.textSecondary,
+        marginBottom: 4,
+        textAlign: 'center',
     },
     scoreValue: {
-        fontSize: 13,
-        fontWeight: '600',
-        color: theme.colors.textSecondary,
+        fontSize: 16,
+        fontWeight: '700',
+        color: theme.colors.text,
     },
     scoreValueActive: {
         color: theme.colors.primary,
@@ -303,10 +331,6 @@ const styles = StyleSheet.create({
     emptyContainer: {
         alignItems: 'center',
         padding: theme.spacing.xl,
-    },
-    emptyIcon: {
-        fontSize: 48,
-        marginBottom: theme.spacing.m,
     },
     emptyText: {
         ...theme.typography.body,
