@@ -6,6 +6,7 @@ export default function AppLayout() {
             <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
             <Stack.Screen name="subject/[id]" options={{ headerShown: true, headerBackTitle: 'Terug' }} />
             <Stack.Screen name="quiz/[id]" options={{ headerShown: false }} />
+            <Stack.Screen name="quiz/review/[id]" options={{ headerShown: true, headerBackTitle: 'Terug' }} />
             <Stack.Screen name="quiz/result" options={{ headerShown: false }} />
         </Stack>
     );

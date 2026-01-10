@@ -18,6 +18,19 @@ export default function SubjectDetailScreen() {
     const { user } = useAuth();
     const { data: quizzes, isLoading, error } = useQuizzes(subjectId);
 
+    const { data: subject } = useQuery({
+        queryKey: ['subject', subjectId],
+        queryFn: async () => {
+            const { data, error } = await supabase
+                .from('subjects')
+                .select('*')
+                .eq('id', subjectId)
+                .single();
+            if (error) throw error;
+            return data;
+        }
+    });
+
     const { data: completedQuizzes } = useQuery({
         queryKey: ['completedQuizzes', user?.id, subjectId],
         queryFn: async () => {
@@ -58,9 +71,10 @@ export default function SubjectDetailScreen() {
 
     return (
         <SafeAreaView style={styles.container} edges={['bottom', 'left', 'right']}>
-            <Stack.Screen options={{ title: subjectName || 'Vak', headerBackTitle: 'Terug' }} />
+            <Stack.Screen options={{ title: subject?.name || subjectName || 'Vak', headerBackTitle: 'Terug' }} />
             <View style={styles.content}>
-                <Text style={styles.title}>{subjectName}</Text>
+                <Text style={styles.title}>{subject?.name || subjectName}</Text>
+                {subject?.description && <Text style={styles.description}>{subject.description}</Text>}
                 <Text style={styles.subtitle}>Kies een quiz om te starten</Text>
 
                 <FlatList
@@ -75,15 +89,12 @@ export default function SubjectDetailScreen() {
                                 title={item.title}
                                 subtitle={item.description || item.difficulty}
                                 icon="help-circle-outline"
-                                disabled={isCompleted}
-                                highScore={isCompleted ? highScore : undefined}
                                 onPress={() => {
                                     if (isCompleted) {
-                                        Alert.alert(
-                                            'Quiz Voltooid',
-                                            `Je hebt deze quiz al gespeeld! Hoogste score: ${highScore}`,
-                                            [{ text: 'OK' }]
-                                        );
+                                        router.push({
+                                            pathname: '/(app)/quiz/review/[id]',
+                                            params: { id: item.id.toString(), title: item.title }
+                                        });
                                     } else {
                                         router.push({
                                             pathname: '/(app)/quiz/[id]',
@@ -122,6 +133,11 @@ const styles = StyleSheet.create({
         ...theme.typography.h1,
         marginBottom: theme.spacing.s,
         color: theme.colors.primary,
+    },
+    description: {
+        ...theme.typography.body,
+        color: theme.colors.textSecondary,
+        marginBottom: theme.spacing.m,
     },
     subtitle: {
         ...theme.typography.body,
