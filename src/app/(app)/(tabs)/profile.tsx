@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, Alert, Switch } from 'react-native';
+import { useQueryClient } from '@tanstack/react-query';
+import { View, Text, StyleSheet, ScrollView, Alert, Switch, KeyboardAvoidingView, Platform } from 'react-native';
 import { theme } from '../../../style/theme';
 import { useAuth } from '../../../core/modules/auth/AuthContext';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -13,8 +14,8 @@ import { notificationService } from '../../../core/services/notificationService'
 
 export default function ProfileScreen() {
     const { user, signOut } = useAuth();
+    const queryClient = useQueryClient();
     const [loading, setLoading] = useState(false);
-    const [fullName, setFullName] = useState(user?.user_metadata?.full_name || '');
     const [nickname, setNickname] = useState(user?.user_metadata?.nickname || '');
     const [password, setPassword] = useState('');
 
@@ -78,6 +79,9 @@ export default function ProfileScreen() {
             await supabase.auth.updateUser({ data: { avatar_url: publicUrl } });
             await supabase.from('profiles').update({ avatar_url: publicUrl }).eq('id', user.id);
 
+
+            queryClient.invalidateQueries({ queryKey: ['profile'] });
+
             Alert.alert("Succes", "Avatar bijgewerkt!");
         } catch (error: any) {
             Alert.alert("Fout", "Kon avatar niet uploaden.");
@@ -101,85 +105,90 @@ export default function ProfileScreen() {
 
     return (
         <SafeAreaView style={styles.container}>
-            <ScrollView contentContainerStyle={styles.content}>
-                <Text style={styles.title}>Profiel</Text>
+            <KeyboardAvoidingView
+                behavior={Platform.OS === "ios" ? "padding" : "height"}
+                style={{ flex: 1 }}
+            >
+                <ScrollView contentContainerStyle={styles.content}>
+                    <Text style={styles.title}>Profiel</Text>
 
-                <View style={styles.section}>
-                    <AvatarUpload onImageSelected={handleAvatarUpdate} />
-                    <Text style={styles.email}>{user?.email}</Text>
+                    <View style={styles.section}>
+                        <AvatarUpload onImageSelected={handleAvatarUpdate} />
+                        <Text style={styles.email}>{user?.email}</Text>
 
-                    {badges.length > 0 && (
-                        <View style={styles.badgesContainer}>
-                            <Text style={styles.sectionTitle}>Jouw Badges</Text>
-                            <View style={styles.badgesGrid}>
-                                {badges.map((userBadge) => (
-                                    <View key={userBadge.id} style={styles.badgeItem}>
-                                        <Text style={styles.badgeIcon}>{userBadge.badge?.icon}</Text>
-                                        <Text style={styles.badgeName}>{userBadge.badge?.name}</Text>
-                                        <Text style={styles.badgeDescription}>{userBadge.badge?.description}</Text>
-                                    </View>
-                                ))}
+                        {badges.length > 0 && (
+                            <View style={styles.badgesContainer}>
+                                <Text style={styles.sectionTitle}>Jouw Badges</Text>
+                                <View style={styles.badgesGrid}>
+                                    {badges.map((userBadge) => (
+                                        <View key={userBadge.id} style={styles.badgeItem}>
+                                            <Text style={styles.badgeIcon}>{userBadge.badge?.icon}</Text>
+                                            <Text style={styles.badgeName}>{userBadge.badge?.name}</Text>
+                                            <Text style={styles.badgeDescription}>{userBadge.badge?.description}</Text>
+                                        </View>
+                                    ))}
+                                </View>
                             </View>
+                        )}
+                    </View>
+
+                    <View style={styles.section}>
+                        <Text style={styles.sectionTitle}>Gegevens</Text>
+                        <Input
+                            label="Nickname"
+                            value={nickname}
+                            onChangeText={setNickname}
+                        />
+                        <Input
+                            label="Nieuw Wachtwoord (Optioneel)"
+                            secureTextEntry
+                            value={password}
+                            onChangeText={setPassword}
+                        />
+                        <Button
+                            title="Opslaan"
+                            onPress={handleUpdateProfile}
+                            loading={loading}
+                        />
+                    </View>
+
+                    <View style={styles.section}>
+                        <Text style={styles.sectionTitle}>Instellingen</Text>
+
+                        <View style={styles.settingRow}>
+                            <Text style={styles.settingText}>Geluid</Text>
+                            <Switch
+                                value={soundEnabled}
+                                onValueChange={setSoundEnabled}
+                                trackColor={{ false: theme.colors.border, true: theme.colors.primary }}
+                            />
                         </View>
-                    )}
-                </View>
+                        <View style={styles.settingRow}>
+                            <Text style={styles.settingText}>Trillingen</Text>
+                            <Switch
+                                value={vibrationEnabled}
+                                onValueChange={setVibrationEnabled}
+                                trackColor={{ false: theme.colors.border, true: theme.colors.primary }}
+                            />
+                        </View>
+                        <View style={styles.settingRow}>
+                            <Text style={styles.settingText}>Meldingen (Dagelijks 18:00)</Text>
+                            <Switch
+                                value={notificationEnabled}
+                                onValueChange={handleNotificationToggle}
+                                trackColor={{ false: theme.colors.border, true: theme.colors.primary }}
+                            />
+                        </View>
+                    </View>
 
-                <View style={styles.section}>
-                    <Text style={styles.sectionTitle}>Gegevens</Text>
-                    <Input
-                        label="Nickname"
-                        value={nickname}
-                        onChangeText={setNickname}
-                    />
-                    <Input
-                        label="Nieuw Wachtwoord (Optioneel)"
-                        secureTextEntry
-                        value={password}
-                        onChangeText={setPassword}
-                    />
                     <Button
-                        title="Opslaan"
-                        onPress={handleUpdateProfile}
-                        loading={loading}
+                        title="Uitloggen"
+                        onPress={signOut}
+                        variant="outline"
+                        style={styles.logoutButton}
                     />
-                </View>
-
-                <View style={styles.section}>
-                    <Text style={styles.sectionTitle}>Instellingen</Text>
-
-                    <View style={styles.settingRow}>
-                        <Text style={styles.settingText}>Geluid</Text>
-                        <Switch
-                            value={soundEnabled}
-                            onValueChange={setSoundEnabled}
-                            trackColor={{ false: theme.colors.border, true: theme.colors.primary }}
-                        />
-                    </View>
-                    <View style={styles.settingRow}>
-                        <Text style={styles.settingText}>Trillingen</Text>
-                        <Switch
-                            value={vibrationEnabled}
-                            onValueChange={setVibrationEnabled}
-                            trackColor={{ false: theme.colors.border, true: theme.colors.primary }}
-                        />
-                    </View>
-                    <View style={styles.settingRow}>
-                        <Text style={styles.settingText}>Meldingen (Dagelijks 18:00)</Text>
-                        <Switch
-                            value={notificationEnabled}
-                            onValueChange={handleNotificationToggle}
-                            trackColor={{ false: theme.colors.border, true: theme.colors.primary }}
-                        />
-                    </View>
-                </View>
-
-                <Button
-                    title="Uitloggen"
-                    onPress={signOut}
-                    variant="outline"
-                    style={styles.logoutButton}
-                />
-            </ScrollView>
+                </ScrollView>
+            </KeyboardAvoidingView>
         </SafeAreaView>
     );
 }

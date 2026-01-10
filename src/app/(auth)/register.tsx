@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, Alert, ScrollView } from 'react-native';
+import { View, Text, StyleSheet, Alert, ScrollView, KeyboardAvoidingView, Platform } from 'react-native';
 import { useForm, Controller } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -105,7 +105,13 @@ export default function RegisterScreen() {
             if (authData.user) {
                 await supabase
                     .from('profiles')
-                    .update({ role: userRole })
+                    .update({
+                        role: userRole,
+                        birth_date: data.birthDate.toISOString().split('T')[0],
+                        nickname: data.nickname,
+                        first_name: data.firstName,
+                        last_name: data.lastName
+                    })
                     .eq('id', authData.user.id);
 
                 if (avatarBase64) {
@@ -116,6 +122,11 @@ export default function RegisterScreen() {
                             .from('profiles')
                             .update({ avatar_url: publicUrl })
                             .eq('id', authData.user.id);
+
+
+                        await supabase.auth.updateUser({
+                            data: { avatar_url: publicUrl }
+                        });
                     }
                 }
             }
@@ -134,164 +145,169 @@ export default function RegisterScreen() {
 
     return (
         <SafeAreaView style={styles.container}>
-            <ScrollView contentContainerStyle={styles.scrollContent}>
-                <Text style={styles.title}>Nieuw Account</Text>
-                <Text style={styles.subtitle}>Maak een account aan om te starten.</Text>
+            <KeyboardAvoidingView
+                behavior={Platform.OS === "ios" ? "padding" : "height"}
+                style={{ flex: 1 }}
+            >
+                <ScrollView contentContainerStyle={styles.scrollContent}>
+                    <Text style={styles.title}>Nieuw Account</Text>
+                    <Text style={styles.subtitle}>Maak een account aan om te starten.</Text>
 
-                <AvatarUpload
-                    onImageSelected={(_uri, base64) => setAvatarBase64(base64)}
-                />
+                    <AvatarUpload
+                        onImageSelected={(_uri, base64) => setAvatarBase64(base64)}
+                    />
 
-                <Controller
-                    control={control}
-                    name="firstName"
-                    render={({ field: { onChange, value } }) => (
-                        <Input
-                            label="Voornaam"
-                            placeholder="Omer"
-                            value={value}
-                            onChangeText={onChange}
-                            error={errors.firstName?.message}
-                        />
-                    )}
-                />
-
-                <Controller
-                    control={control}
-                    name="lastName"
-                    render={({ field: { onChange, value } }) => (
-                        <Input
-                            label="Achternaam"
-                            placeholder="Asik"
-                            value={value}
-                            onChangeText={onChange}
-                            error={errors.lastName?.message}
-                        />
-                    )}
-                />
-
-                <Controller
-                    control={control}
-                    name="nickname"
-                    render={({ field: { onChange, value } }) => (
-                        <Input
-                            label="Nickname"
-                            placeholder="omera"
-                            value={value}
-                            onChangeText={onChange}
-                            error={errors.nickname?.message}
-                        />
-                    )}
-                />
-
-                <View style={styles.datePickerContainer}>
-                    <Text style={styles.dateLabel}>Geboortedatum</Text>
-                    <View style={styles.dateInputRow}>
-                        <View style={styles.dateInputWrapper}>
-                            <Text style={styles.dateInputLabel}>Dag</Text>
+                    <Controller
+                        control={control}
+                        name="firstName"
+                        render={({ field: { onChange, value } }) => (
                             <Input
-                                placeholder="1"
-                                value={birthDay}
-                                onChangeText={(val) => {
-                                    setBirthDay(val);
-                                    updateBirthDate(val, birthMonth, birthYear);
-                                }}
-                                keyboardType="number-pad"
-                                maxLength={2}
+                                label="Voornaam"
+                                placeholder="Omer"
+                                value={value}
+                                onChangeText={onChange}
+                                error={errors.firstName?.message}
                             />
-                        </View>
-                        <View style={styles.dateInputWrapper}>
-                            <Text style={styles.dateInputLabel}>Maand</Text>
+                        )}
+                    />
+
+                    <Controller
+                        control={control}
+                        name="lastName"
+                        render={({ field: { onChange, value } }) => (
                             <Input
-                                placeholder="1"
-                                value={birthMonth}
-                                onChangeText={(val) => {
-                                    setBirthMonth(val);
-                                    updateBirthDate(birthDay, val, birthYear);
-                                }}
-                                keyboardType="number-pad"
-                                maxLength={2}
+                                label="Achternaam"
+                                placeholder="Asik"
+                                value={value}
+                                onChangeText={onChange}
+                                error={errors.lastName?.message}
                             />
-                        </View>
-                        <View style={styles.dateInputWrapperLarge}>
-                            <Text style={styles.dateInputLabel}>Jaar</Text>
+                        )}
+                    />
+
+                    <Controller
+                        control={control}
+                        name="nickname"
+                        render={({ field: { onChange, value } }) => (
                             <Input
-                                placeholder="2000"
-                                value={birthYear}
-                                onChangeText={(val) => {
-                                    setBirthYear(val);
-                                    updateBirthDate(birthDay, birthMonth, val);
-                                }}
-                                keyboardType="number-pad"
-                                maxLength={4}
+                                label="Nickname"
+                                placeholder="omera"
+                                value={value}
+                                onChangeText={onChange}
+                                error={errors.nickname?.message}
                             />
+                        )}
+                    />
+
+                    <View style={styles.datePickerContainer}>
+                        <Text style={styles.dateLabel}>Geboortedatum</Text>
+                        <View style={styles.dateInputRow}>
+                            <View style={styles.dateInputWrapper}>
+                                <Text style={styles.dateInputLabel}>Dag</Text>
+                                <Input
+                                    placeholder="1"
+                                    value={birthDay}
+                                    onChangeText={(val) => {
+                                        setBirthDay(val);
+                                        updateBirthDate(val, birthMonth, birthYear);
+                                    }}
+                                    keyboardType="number-pad"
+                                    maxLength={2}
+                                />
+                            </View>
+                            <View style={styles.dateInputWrapper}>
+                                <Text style={styles.dateInputLabel}>Maand</Text>
+                                <Input
+                                    placeholder="1"
+                                    value={birthMonth}
+                                    onChangeText={(val) => {
+                                        setBirthMonth(val);
+                                        updateBirthDate(birthDay, val, birthYear);
+                                    }}
+                                    keyboardType="number-pad"
+                                    maxLength={2}
+                                />
+                            </View>
+                            <View style={styles.dateInputWrapperLarge}>
+                                <Text style={styles.dateInputLabel}>Jaar</Text>
+                                <Input
+                                    placeholder="2000"
+                                    value={birthYear}
+                                    onChangeText={(val) => {
+                                        setBirthYear(val);
+                                        updateBirthDate(birthDay, birthMonth, val);
+                                    }}
+                                    keyboardType="number-pad"
+                                    maxLength={4}
+                                />
+                            </View>
                         </View>
+                        {errors.birthDate && (
+                            <Text style={styles.errorText}>{errors.birthDate.message}</Text>
+                        )}
                     </View>
-                    {errors.birthDate && (
-                        <Text style={styles.errorText}>{errors.birthDate.message}</Text>
-                    )}
-                </View>
 
-                <Controller
-                    control={control}
-                    name="email"
-                    render={({ field: { onChange, value } }) => (
-                        <Input
-                            label="Email"
-                            placeholder="omerasik@student.arteveldehs.be"
-                            value={value}
-                            onChangeText={onChange}
-                            error={errors.email?.message}
-                            autoCapitalize="none"
-                            keyboardType="email-address"
-                        />
-                    )}
-                />
+                    <Controller
+                        control={control}
+                        name="email"
+                        render={({ field: { onChange, value } }) => (
+                            <Input
+                                label="Email"
+                                placeholder="omerasik@student.arteveldehs.be"
+                                value={value}
+                                onChangeText={onChange}
+                                error={errors.email?.message}
+                                autoCapitalize="none"
+                                keyboardType="email-address"
+                            />
+                        )}
+                    />
 
-                <Controller
-                    control={control}
-                    name="password"
-                    render={({ field: { onChange, value } }) => (
-                        <Input
-                            label="Wachtwoord"
-                            placeholder="******"
-                            value={value}
-                            onChangeText={onChange}
-                            error={errors.password?.message}
-                            secureTextEntry
-                        />
-                    )}
-                />
+                    <Controller
+                        control={control}
+                        name="password"
+                        render={({ field: { onChange, value } }) => (
+                            <Input
+                                label="Wachtwoord"
+                                placeholder="******"
+                                value={value}
+                                onChangeText={onChange}
+                                error={errors.password?.message}
+                                secureTextEntry
+                            />
+                        )}
+                    />
 
-                <Controller
-                    control={control}
-                    name="confirmPassword"
-                    render={({ field: { onChange, value } }) => (
-                        <Input
-                            label="Bevestig Wachtwoord"
-                            placeholder="******"
-                            value={value}
-                            onChangeText={onChange}
-                            error={errors.confirmPassword?.message}
-                            secureTextEntry
-                        />
-                    )}
-                />
+                    <Controller
+                        control={control}
+                        name="confirmPassword"
+                        render={({ field: { onChange, value } }) => (
+                            <Input
+                                label="Bevestig Wachtwoord"
+                                placeholder="******"
+                                value={value}
+                                onChangeText={onChange}
+                                error={errors.confirmPassword?.message}
+                                secureTextEntry
+                            />
+                        )}
+                    />
 
-                <Button
-                    title="Registreren"
-                    onPress={handleSubmit(onRegister)}
-                    loading={loading}
-                    style={styles.button}
-                />
+                    <Button
+                        title="Registreren"
+                        onPress={handleSubmit(onRegister)}
+                        loading={loading}
+                        style={styles.button}
+                    />
 
-                <Button
-                    title="Terug naar Login"
-                    variant="ghost"
-                    onPress={() => router.back()}
-                    style={styles.ghostButton}
-                />
-            </ScrollView>
+                    <Button
+                        title="Terug naar Login"
+                        variant="ghost"
+                        onPress={() => router.back()}
+                        style={styles.ghostButton}
+                    />
+                </ScrollView>
+            </KeyboardAvoidingView>
         </SafeAreaView>
     );
 }

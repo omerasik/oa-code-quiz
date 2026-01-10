@@ -187,17 +187,7 @@ export default function QuizScreen() {
                     is_completed: true
                 });
 
-                const { data: profile } = await supabase
-                    .from('profiles')
-                    .select('total_score')
-                    .eq('id', user.id)
-                    .single();
 
-                const currentTotal = profile?.total_score || 0;
-                await supabase
-                    .from('profiles')
-                    .update({ total_score: currentTotal + finalScore })
-                    .eq('id', user.id);
 
                 const timeSpentSeconds = (Date.now() - startTime) / 1000;
                 const newBadges = await badgeService.checkAndAwardBadges(
