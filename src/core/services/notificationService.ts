@@ -1,16 +1,14 @@
 import * as Notifications from 'expo-notifications';
-import { Platform, Alert } from 'react-native';
+import { Alert, Platform } from 'react-native';
 
 export const notificationService = {
     registerForPushNotificationsAsync: async () => {
-        let token;
-
         if (Platform.OS === 'android') {
             await Notifications.setNotificationChannelAsync('default', {
                 name: 'default',
                 importance: Notifications.AndroidImportance.MAX,
                 vibrationPattern: [0, 250, 250, 250],
-                lightColor: '#f704007c',
+                lightColor: '#0F766E',
             });
         }
 
@@ -23,32 +21,31 @@ export const notificationService = {
         }
 
         if (finalStatus !== 'granted') {
-            Alert.alert('Fout', 'Geen toestemming voor meldingen!');
+            Alert.alert('Meldingen uitgeschakeld', 'Sta meldingen toe om dagelijkse studieherinneringen te ontvangen.');
             return false;
         }
 
         return true;
     },
 
-
     scheduleDailyReminder: async () => {
         await Notifications.cancelAllScheduledNotificationsAsync();
 
         await Notifications.scheduleNotificationAsync({
             content: {
-                title: "Tijd voor een quiz!",
-                body: "Vergeet niet je dagelijkse PGM quiz te spelen!",
+                title: 'Tijd voor een quiz',
+                body: 'Open de app en werk vandaag aan je volgende score.',
                 sound: true,
             },
             trigger: {
+                type: Notifications.SchedulableTriggerInputTypes.DAILY,
                 hour: 18,
                 minute: 0,
-                repeats: true,
             },
         });
     },
 
     cancelAllNotifications: async () => {
         await Notifications.cancelAllScheduledNotificationsAsync();
-    }
+    },
 };

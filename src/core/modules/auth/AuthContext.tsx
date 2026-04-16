@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { Session, User } from '@supabase/supabase-js';
 import { supabase } from '@core/network/supabase/client';
 import { UserRole } from '@core/modules/database/types';
@@ -18,18 +18,14 @@ const AuthContext = createContext<AuthContextType>({
     loading: true,
     role: null,
     isDocent: false,
-    signOut: async () => { },
+    signOut: async () => undefined,
 });
 
 export const useAuth = () => useContext(AuthContext);
 
 export const getRoleFromEmail = (email: string): UserRole => {
-    if (email.endsWith('@student.arteveldehs.be')) {
-        return 'student';
-    } else if (email.endsWith('@arteveldehs.be')) {
-        return 'docent';
-    }
-
+    if (email.endsWith('@student.arteveldehs.be')) return 'student';
+    if (email.endsWith('@arteveldehs.be')) return 'docent';
     return 'student';
 };
 
@@ -38,43 +34,67 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     const [loading, setLoading] = useState(true);
     const [role, setRole] = useState<UserRole | null>(null);
 
-    const fetchUserRole = async (userId: string) => {
+    const fetchUserRole = async (userId: string, fallbackEmail?: string | null) => {
         try {
             const { data, error } = await supabase
                 .from('profiles')
                 .select('role')
                 .eq('id', userId)
-                .single();
+                .maybeSingle();
 
             if (error) throw error;
-            setRole(data?.role || 'student');
-        } catch (error) {
-            setRole('student');
+
+            if (data?.role) {
+                setRole(data.role);
+                return;
+            }
+        } catch (_error) {
+            // Fall back to metadata/email-derived role below.
         }
+
+        setRole(getRoleFromEmail(fallbackEmail || ''));
     };
 
     useEffect(() => {
-        supabase.auth.getSession().then(({ data: { session } }) => {
-            setSession(session);
-            if (session?.user) {
-                fetchUserRole(session.user.id);
-            }
-            setLoading(false);
-        });
+        let isMounted = true;
 
-        const { data: { subscription } } = supabase.auth.onAuthStateChange(
-            (_event, session) => {
-                setSession(session);
-                if (session?.user) {
-                    fetchUserRole(session.user.id);
-                } else {
-                    setRole(null);
-                }
+        const bootstrap = async () => {
+            const { data } = await supabase.auth.getSession();
+            if (!isMounted) return;
+
+            setSession(data.session);
+            if (data.session?.user) {
+                await fetchUserRole(data.session.user.id, data.session.user.email);
+            } else {
+                setRole(null);
+            }
+            if (isMounted) {
                 setLoading(false);
             }
-        );
+        };
 
-        return () => subscription.unsubscribe();
+        bootstrap();
+
+        const {
+            data: { subscription },
+        } = supabase.auth.onAuthStateChange(async (_event, nextSession) => {
+            if (!isMounted) return;
+
+            setSession(nextSession);
+            if (nextSession?.user) {
+                await fetchUserRole(nextSession.user.id, nextSession.user.email);
+            } else {
+                setRole(null);
+            }
+            if (isMounted) {
+                setLoading(false);
+            }
+        });
+
+        return () => {
+            isMounted = false;
+            subscription.unsubscribe();
+        };
     }, []);
 
     const signOut = async () => {
@@ -84,14 +104,17 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         setLoading(false);
     };
 
-    const value = {
-        session,
-        user: session?.user ?? null,
-        loading,
-        role,
-        isDocent: role === 'docent',
-        signOut,
-    };
+    const value = useMemo(
+        () => ({
+            session,
+            user: session?.user ?? null,
+            loading,
+            role,
+            isDocent: role === 'docent',
+            signOut,
+        }),
+        [loading, role, session]
+    );
 
     return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 };

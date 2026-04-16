@@ -1,17 +1,13 @@
-import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, FlatList, ActivityIndicator, Image, RefreshControl, Pressable, ScrollView, LayoutAnimation, Platform, UIManager } from 'react-native';
-import { theme } from '@style/theme';
+import React, { useMemo, useState } from 'react';
+import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useQuery } from '@tanstack/react-query';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
 import { supabase } from '@core/network/supabase/client';
 import { Subject } from '@core/modules/database/types';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { useQuery } from '@tanstack/react-query';
-import { Ionicons } from '@expo/vector-icons';
-
-if (Platform.OS === 'android') {
-    if (UIManager.setLayoutAnimationEnabledExperimental) {
-        UIManager.setLayoutAnimationEnabledExperimental(true);
-    }
-}
+import RemoteImage from '@design/RemoteImage';
+import StateView from '@design/StateView';
+import { theme } from '@style/theme';
 
 type LeaderboardEntry = {
     user_id: string;
@@ -25,164 +21,182 @@ type LeaderboardEntry = {
 export default function LeaderboardScreen() {
     const [selectedSubject, setSelectedSubject] = useState<number | null>(null);
 
-    const { data: subjects } = useQuery({
+    const subjectsQuery = useQuery({
         queryKey: ['subjects'],
         queryFn: async () => {
-            const { data, error } = await supabase
-                .from('subjects')
-                .select('*')
-                .order('id');
+            const { data, error } = await supabase.from('subjects').select('*').order('id');
             if (error) throw error;
             return data as Subject[];
         },
     });
 
-    const { data: leaders, isLoading, refetch } = useQuery({
+    const leaderboardQuery = useQuery({
         queryKey: ['leaderboard', selectedSubject],
         queryFn: async () => {
             if (selectedSubject) {
                 const { data, error } = await supabase
                     .from('user_quiz_attempts')
-                    .select(`
-                        user_id,
-                        score,
-                        quizzes!inner(subject_id)
-                    `)
+                    .select('user_id, score, quizzes!inner(subject_id)')
                     .eq('quizzes.subject_id', selectedSubject)
                     .eq('is_completed', true);
 
                 if (error) throw error;
 
-                const userScores: Record<string, number> = {};
-                data?.forEach((attempt: any) => {
-                    userScores[attempt.user_id] = (userScores[attempt.user_id] || 0) + attempt.score;
-                });
+                const userScores = (data || []).reduce<Record<string, number>>((acc, attempt: any) => {
+                    acc[attempt.user_id] = (acc[attempt.user_id] || 0) + (attempt.score || 0);
+                    return acc;
+                }, {});
 
                 const userIds = Object.keys(userScores);
-                if (userIds.length === 0) return [];
+                if (userIds.length === 0) return [] as LeaderboardEntry[];
 
-                const { data: profiles } = await supabase
+                const { data: profiles, error: profilesError } = await supabase
                     .from('profiles')
                     .select('id, first_name, last_name, nickname, avatar_url')
                     .in('id', userIds)
                     .eq('role', 'student');
 
-                const result: LeaderboardEntry[] = userIds.map(userId => {
-                    const profile = profiles?.find((p: any) => p.id === userId);
-                    if (!profile) return null;
-                    return {
-                        user_id: userId,
-                        first_name: profile.first_name || '',
-                        last_name: profile.last_name || '',
-                        nickname: profile.nickname || null,
-                        avatar_url: profile.avatar_url || null,
-                        total_score: userScores[userId],
-                    };
-                }).filter((item): item is LeaderboardEntry => item !== null);
+                if (profilesError) throw profilesError;
 
-                return result.sort((a, b) => b.total_score - a.total_score).slice(0, 10);
-            } else {
-                const { data, error } = await supabase
-                    .from('profiles')
-                    .select('id, first_name, last_name, nickname, avatar_url, total_score')
-                    .eq('role', 'student')
-                    .order('total_score', { ascending: false })
-                    .limit(10);
+                return userIds
+                    .map((userId) => {
+                        const profile = profiles?.find((entry: any) => entry.id === userId);
+                        if (!profile) return null;
 
-                if (error) throw error;
-                return (data || []).map((p: any) => ({
-                    user_id: p.id,
-                    first_name: p.first_name || '',
-                    last_name: p.last_name || '',
-                    nickname: p.nickname || null,
-                    avatar_url: p.avatar_url,
-                    total_score: p.total_score || 0,
-                }));
+                        return {
+                            user_id: userId,
+                            first_name: profile.first_name || '',
+                            last_name: profile.last_name || '',
+                            nickname: profile.nickname || null,
+                            avatar_url: profile.avatar_url || null,
+                            total_score: userScores[userId],
+                        };
+                    })
+                    .filter((entry): entry is LeaderboardEntry => !!entry)
+                    .sort((a, b) => b.total_score - a.total_score)
+                    .slice(0, 10);
             }
+
+            const { data, error } = await supabase
+                .from('profiles')
+                .select('id, first_name, last_name, nickname, avatar_url, total_score')
+                .eq('role', 'student')
+                .order('total_score', { ascending: false })
+                .limit(10);
+
+            if (error) throw error;
+
+            return (data || []).map((profile: any) => ({
+                user_id: profile.id,
+                first_name: profile.first_name || '',
+                last_name: profile.last_name || '',
+                nickname: profile.nickname || null,
+                avatar_url: profile.avatar_url || null,
+                total_score: profile.total_score || 0,
+            })) as LeaderboardEntry[];
         },
     });
 
-    useEffect(() => {
-        LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-    }, [leaders, selectedSubject]);
+    const selectedSubjectName = useMemo(
+        () => subjectsQuery.data?.find((subject) => subject.id === selectedSubject)?.name || 'Alle vakken',
+        [selectedSubject, subjectsQuery.data]
+    );
 
-    const renderItem = ({ item, index }: { item: LeaderboardEntry; index: number }) => {
-        let iconColor: string = theme.colors.textSecondary;
-        let iconName = 'ribbon-outline';
+    if (subjectsQuery.isLoading || leaderboardQuery.isLoading) {
+        return <StateView title="Leaderboard laden" message="Scores en ranking worden berekend." loading />;
+    }
 
-        if (index === 0) {
-            iconColor = '#FFD700';
-            iconName = 'trophy';
-        } else if (index === 1) {
-            iconColor = '#C0C0C0';
-            iconName = 'trophy';
-        } else if (index === 2) {
-            iconColor = '#CD7F32';
-            iconName = 'trophy';
-        }
-
+    if (subjectsQuery.error || leaderboardQuery.error) {
         return (
-            <View style={styles.card}>
-                <View style={styles.rankContainer}>
-                    <Text style={styles.rankText}>#{index + 1}</Text>
-                    {index < 3 && <Ionicons name={iconName as any} size={16} color={iconColor} />}
-                </View>
-
-                <Image
-                    source={{ uri: item.avatar_url || 'https://via.placeholder.com/50' }}
-                    style={styles.avatar}
-                />
-
-                <View style={styles.info}>
-                    <Text style={styles.name}>{item.nickname || ((item.first_name || '') + ' ' + (item.last_name || '')).trim() || 'Anoniem'}</Text>
-                </View>
-
-                <View style={styles.scoreContainer}>
-                    <Text style={styles.score}>{item.total_score}</Text>
-                    <Text style={styles.pts}>pts</Text>
-                </View>
-            </View>
+            <StateView
+                title="Leaderboard niet beschikbaar"
+                message="De scores konden niet opgehaald worden."
+                actionLabel="Opnieuw proberen"
+                onAction={() => {
+                    subjectsQuery.refetch();
+                    leaderboardQuery.refetch();
+                }}
+            />
         );
-    };
+    }
+
+    const leaders = leaderboardQuery.data || [];
 
     return (
-        <SafeAreaView style={styles.container}>
-            <Text style={styles.title}>Leaderboard 🏆</Text>
+        <SafeAreaView style={styles.container} edges={['top']}>
+            <FlatList
+                data={leaders}
+                keyExtractor={(item) => item.user_id}
+                contentContainerStyle={styles.content}
+                refreshControl={<RefreshControl refreshing={leaderboardQuery.isRefetching} onRefresh={leaderboardQuery.refetch} />}
+                ListHeaderComponent={
+                    <View>
+                        <View style={styles.hero}>
+                            <Text style={styles.eyebrow}>Top performers</Text>
+                            <Text style={styles.title}>Leaderboard</Text>
+                            <Text style={styles.subtitle}>Actief filter: {selectedSubjectName}</Text>
+                        </View>
 
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filterContainer}>
-                <Pressable
-                    style={[styles.filterButton, !selectedSubject && styles.filterButtonActive]}
-                    onPress={() => setSelectedSubject(null)}
-                >
-                    <Text style={[styles.filterText, !selectedSubject && styles.filterTextActive]}>Alle</Text>
-                </Pressable>
-                {subjects?.map((subject) => (
-                    <Pressable
-                        key={subject.id}
-                        style={[styles.filterButton, selectedSubject === subject.id && styles.filterButtonActive]}
-                        onPress={() => setSelectedSubject(subject.id)}
-                    >
-                        <Text style={[styles.filterText, selectedSubject === subject.id && styles.filterTextActive]}>
-                            {subject.name}
-                        </Text>
-                    </Pressable>
-                ))}
-            </ScrollView>
+                        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>
+                            <Pressable
+                                style={[styles.filterButton, !selectedSubject && styles.filterButtonActive]}
+                                onPress={() => setSelectedSubject(null)}
+                            >
+                                <Text style={[styles.filterText, !selectedSubject && styles.filterTextActive]}>Alle</Text>
+                            </Pressable>
+                            {subjectsQuery.data?.map((subject) => (
+                                <Pressable
+                                    key={subject.id}
+                                    style={[styles.filterButton, selectedSubject === subject.id && styles.filterButtonActive]}
+                                    onPress={() => setSelectedSubject(subject.id)}
+                                >
+                                    <Text style={[styles.filterText, selectedSubject === subject.id && styles.filterTextActive]}>
+                                        {subject.name}
+                                    </Text>
+                                </Pressable>
+                            ))}
+                        </ScrollView>
+                    </View>
+                }
+                renderItem={({ item, index }) => {
+                    const name = item.nickname || `${item.first_name} ${item.last_name}`.trim() || 'Anonieme speler';
+                    const isTopThree = index < 3;
+                    const rankIcon = index === 0 ? 'trophy' : index === 1 ? 'medal' : index === 2 ? 'ribbon' : 'chevron-up';
 
-            {isLoading ? (
-                <View style={styles.center}>
-                    <ActivityIndicator size="large" color={theme.colors.primary} />
-                </View>
-            ) : (
-                <FlatList
-                    data={leaders}
-                    keyExtractor={(item) => item.user_id}
-                    renderItem={renderItem}
-                    contentContainerStyle={styles.listContent}
-                    refreshControl={<RefreshControl refreshing={isLoading} onRefresh={refetch} />}
-                    ListEmptyComponent={<Text style={styles.empty}>Nog geen scores voor dit vak.</Text>}
-                />
-            )}
+                    return (
+                        <View style={[styles.card, isTopThree && styles.cardTop]}>
+                            <View style={styles.rankPill}>
+                                <Ionicons
+                                    name={rankIcon as keyof typeof Ionicons.glyphMap}
+                                    size={16}
+                                    color={isTopThree ? theme.colors.warning : theme.colors.textMuted}
+                                />
+                                <Text style={styles.rankText}>#{index + 1}</Text>
+                            </View>
+
+                            <RemoteImage uri={item.avatar_url} label={name} size={52} fallbackIcon="person-outline" />
+
+                            <View style={styles.personInfo}>
+                                <Text style={styles.name}>{name}</Text>
+                                <Text style={styles.meta}>Score gebaseerd op {selectedSubjectName.toLowerCase()}</Text>
+                            </View>
+
+                            <View style={styles.scorePill}>
+                                <Text style={styles.scoreValue}>{item.total_score}</Text>
+                                <Text style={styles.scoreLabel}>pts</Text>
+                            </View>
+                        </View>
+                    );
+                }}
+                ListEmptyComponent={
+                    <StateView
+                        title="Nog geen scores"
+                        message="Voor deze selectie zijn nog geen quizresultaten beschikbaar."
+                        icon="bar-chart-outline"
+                    />
+                }
+                showsVerticalScrollIndicator={false}
+            />
         </SafeAreaView>
     );
 }
@@ -192,101 +206,104 @@ const styles = StyleSheet.create({
         flex: 1,
         backgroundColor: theme.colors.background,
     },
-    center: {
-        flex: 1,
-        justifyContent: 'center',
-        alignItems: 'center',
+    content: {
+        padding: theme.spacing.l,
+        paddingBottom: theme.spacing.xxxl,
+    },
+    hero: {
+        backgroundColor: theme.colors.surface,
+        borderRadius: theme.borderRadius.xl,
+        padding: theme.spacing.xl,
+        borderWidth: 1,
+        borderColor: theme.colors.border,
+        marginBottom: theme.spacing.m,
+        ...theme.shadows.card,
+    },
+    eyebrow: {
+        ...theme.typography.overline,
+        marginBottom: theme.spacing.s,
     },
     title: {
         ...theme.typography.h1,
-        textAlign: 'center',
-        marginVertical: theme.spacing.m,
-        color: theme.colors.primary,
+        marginBottom: theme.spacing.xs,
     },
-    filterContainer: {
-        paddingHorizontal: theme.spacing.m,
-        marginBottom: theme.spacing.m,
-        maxHeight: 50,
+    subtitle: {
+        ...theme.typography.body,
+    },
+    filters: {
+        paddingBottom: theme.spacing.m,
+        gap: theme.spacing.s,
     },
     filterButton: {
-        paddingHorizontal: theme.spacing.m,
-        paddingVertical: theme.spacing.s,
-        borderRadius: theme.borderRadius.m,
-        backgroundColor: theme.colors.card,
-        marginRight: theme.spacing.s,
+        backgroundColor: theme.colors.surface,
+        borderRadius: theme.borderRadius.pill,
+        paddingHorizontal: 16,
+        paddingVertical: 10,
         borderWidth: 1,
         borderColor: theme.colors.border,
-        justifyContent: 'center',
-        alignItems: 'center',
-        minWidth: 80,
     },
     filterButtonActive: {
-        backgroundColor: theme.colors.primary,
-        borderColor: theme.colors.primary,
+        backgroundColor: theme.colors.secondary,
+        borderColor: theme.colors.secondary,
     },
     filterText: {
-        fontSize: 14,
+        ...theme.typography.caption,
         color: theme.colors.text,
-        textAlign: 'center',
-        fontWeight: '500',
+        fontWeight: '700',
     },
     filterTextActive: {
-        color: '#ffffff',
-        fontWeight: '600',
-    },
-    listContent: {
-        padding: theme.spacing.l,
+        color: theme.colors.white,
     },
     card: {
+        backgroundColor: theme.colors.surface,
+        borderRadius: theme.borderRadius.l,
+        padding: theme.spacing.m,
+        borderWidth: 1,
+        borderColor: theme.colors.border,
+        marginBottom: theme.spacing.m,
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: theme.colors.card,
-        borderRadius: theme.borderRadius.m,
-        padding: theme.spacing.m,
-        marginBottom: theme.spacing.m,
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.05,
-        shadowRadius: 4,
-        elevation: 2,
+        gap: theme.spacing.m,
+        ...theme.shadows.card,
     },
-    rankContainer: {
-        width: 30,
+    cardTop: {
+        borderColor: theme.colors.warningSoft,
+    },
+    rankPill: {
+        width: 58,
         alignItems: 'center',
-        marginRight: theme.spacing.s,
+        justifyContent: 'center',
+        gap: 4,
     },
     rankText: {
-        ...theme.typography.h3,
-        color: theme.colors.textSecondary,
-    },
-    avatar: {
-        width: 40,
-        height: 40,
-        borderRadius: 20,
-        backgroundColor: theme.colors.border,
-    },
-    info: {
-        flex: 1,
-        marginLeft: theme.spacing.m,
-    },
-    name: {
-        ...theme.typography.body,
-        fontWeight: '600',
+        ...theme.typography.caption,
+        fontWeight: '800',
         color: theme.colors.text,
     },
-    scoreContainer: {
-        alignItems: 'flex-end',
+    personInfo: {
+        flex: 1,
     },
-    score: {
+    name: {
+        ...theme.typography.bodyStrong,
+        marginBottom: 2,
+    },
+    meta: {
+        ...theme.typography.caption,
+    },
+    scorePill: {
+        minWidth: 74,
+        alignItems: 'center',
+        backgroundColor: theme.colors.primarySoft,
+        borderRadius: theme.borderRadius.l,
+        paddingVertical: 10,
+        paddingHorizontal: 12,
+    },
+    scoreValue: {
         ...theme.typography.h3,
         color: theme.colors.primary,
     },
-    pts: {
+    scoreLabel: {
         ...theme.typography.caption,
-    },
-    empty: {
-        textAlign: 'center',
-        marginTop: theme.spacing.xl,
-        color: theme.colors.textSecondary,
+        color: theme.colors.primary,
     },
 });

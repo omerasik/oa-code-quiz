@@ -1,16 +1,18 @@
-import React, { useState, useEffect } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
-import { View, Text, StyleSheet, ScrollView, Alert, Switch, KeyboardAvoidingView, Platform } from 'react-native';
-import { theme } from '@style/theme';
-import { useAuth } from '@core/modules/auth/AuthContext';
+import React, { useEffect, useState } from 'react';
+import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { decode } from 'base64-arraybuffer';
+import { supabase } from '@core/network/supabase/client';
+import { UserBadge } from '@core/modules/database/types';
+import { useAuth } from '@core/modules/auth/AuthContext';
+import { notificationService } from '@core/services/notificationService';
+import AvatarUpload from '@design/AvatarUpload';
 import Button from '@design/Button';
 import Input from '@design/Input';
-import AvatarUpload from '@design/AvatarUpload';
-import { supabase } from '@core/network/supabase/client';
-import { decode } from 'base64-arraybuffer';
-import { UserBadge } from '@core/modules/database/types';
-import { notificationService } from '@core/services/notificationService';
+import RemoteImage from '@design/RemoteImage';
+import StateView from '@design/StateView';
+import { theme } from '@style/theme';
 
 export default function ProfileScreen() {
     const { user, signOut } = useAuth();
@@ -18,52 +20,61 @@ export default function ProfileScreen() {
     const [loading, setLoading] = useState(false);
     const [nickname, setNickname] = useState(user?.user_metadata?.nickname || '');
     const [password, setPassword] = useState('');
-
     const [soundEnabled, setSoundEnabled] = useState(true);
     const [vibrationEnabled, setVibrationEnabled] = useState(true);
     const [notificationEnabled, setNotificationEnabled] = useState(false);
     const [badges, setBadges] = useState<UserBadge[]>([]);
 
+    const profileQuery = useQuery({
+        queryKey: ['profile', user?.id],
+        queryFn: async () => {
+            if (!user) return null;
+            const { data, error } = await supabase.from('profiles').select('*').eq('id', user.id).maybeSingle();
+            if (error) throw error;
+            return data;
+        },
+        enabled: !!user,
+    });
+
     useEffect(() => {
+        const fetchBadges = async () => {
+            if (!user) return;
+            const { data, error } = await supabase.from('user_badges').select('*, badge:badges(*)').eq('user_id', user.id);
+            if (!error && data) setBadges(data as UserBadge[]);
+        };
+
         fetchBadges();
-    }, []);
+    }, [user]);
 
-    const fetchBadges = async () => {
-        if (!user) return;
-        const { data } = await supabase
-            .from('user_badges')
-            .select('*, badge:badges(*)')
-            .eq('user_id', user.id);
-
-        if (data) setBadges(data as any);
-    };
+    useEffect(() => {
+        if (profileQuery.data?.nickname) setNickname(profileQuery.data.nickname);
+    }, [profileQuery.data?.nickname]);
 
     const handleUpdateProfile = async () => {
+        if (!user) return;
         setLoading(true);
-        try {
-            const updates: any = {
-                data: { nickname: nickname }
-            };
 
-            if (password.length > 0) {
-                updates.password = password;
-            }
+        try {
+            const updates: { password?: string; data: { nickname: string } } = { data: { nickname } };
+            if (password.trim()) updates.password = password.trim();
 
             const { error } = await supabase.auth.updateUser(updates);
-
-            await supabase.from('profiles').update({ nickname: nickname }).eq('id', user?.id);
-
             if (error) throw error;
-            Alert.alert('Succes', 'Profiel bijgewerkt!');
+
+            const { error: profileError } = await supabase.from('profiles').upsert({ id: user.id, nickname });
+            if (profileError) throw profileError;
+
+            await queryClient.invalidateQueries({ queryKey: ['profile', user.id] });
             setPassword('');
+            Alert.alert('Profiel opgeslagen', 'Je profielgegevens zijn bijgewerkt.');
         } catch (error: any) {
-            Alert.alert('Fout', error.message);
+            Alert.alert('Opslaan mislukt', error.message || 'Er trad een fout op tijdens het opslaan.');
         } finally {
             setLoading(false);
         }
     };
 
-    const handleAvatarUpdate = async (uri: string | null, base64: string | null) => {
+    const handleAvatarUpdate = async (_uri: string | null, base64: string | null) => {
         if (!base64 || !user) return;
 
         try {
@@ -74,119 +85,146 @@ export default function ProfileScreen() {
 
             if (uploadError) throw uploadError;
 
-            const { data: { publicUrl } } = supabase.storage.from('avatars').getPublicUrl(fileName);
+            const { data } = supabase.storage.from('avatars').getPublicUrl(fileName);
+            const publicUrl = data.publicUrl;
 
             await supabase.auth.updateUser({ data: { avatar_url: publicUrl } });
-            await supabase.from('profiles').update({ avatar_url: publicUrl }).eq('id', user.id);
-
-
-            queryClient.invalidateQueries({ queryKey: ['profile'] });
-
-            Alert.alert("Succes", "Avatar bijgewerkt!");
-        } catch (error: any) {
-            Alert.alert("Fout", "Kon avatar niet uploaden.");
+            await supabase.from('profiles').upsert({ id: user.id, avatar_url: publicUrl, nickname });
+            await queryClient.invalidateQueries({ queryKey: ['profile', user.id] });
+            Alert.alert('Avatar bijgewerkt', 'Je profielfoto is succesvol vernieuwd.');
+        } catch (_error) {
+            Alert.alert('Upload mislukt', 'De avatar kon niet worden geüpload.');
         }
     };
 
     const handleNotificationToggle = async (value: boolean) => {
         setNotificationEnabled(value);
+
         if (value) {
-            const hasPermission = await notificationService.registerForPushNotificationsAsync();
-            if (hasPermission) {
-                await notificationService.scheduleDailyReminder();
-                Alert.alert("Meldingen", "Dagelijkse herinnering ingesteld om 18:00");
-            } else {
+            const allowed = await notificationService.registerForPushNotificationsAsync();
+            if (!allowed) {
                 setNotificationEnabled(false);
+                return;
             }
-        } else {
-            await notificationService.cancelAllNotifications();
+
+            await notificationService.scheduleDailyReminder();
+            Alert.alert('Meldingen actief', 'Dagelijkse herinnering ingesteld om 18:00.');
+            return;
         }
+
+        await notificationService.cancelAllNotifications();
     };
 
+    if (profileQuery.isLoading) {
+        return <StateView title="Profiel laden" message="Je accountgegevens worden opgehaald." loading />;
+    }
+
+    if (profileQuery.error || !user) {
+        return (
+            <StateView
+                title="Profiel niet beschikbaar"
+                message="Controleer je verbinding en probeer opnieuw."
+                actionLabel="Opnieuw proberen"
+                onAction={() => profileQuery.refetch()}
+            />
+        );
+    }
+
+    const profile = profileQuery.data;
+    const displayName =
+        profile?.nickname || [profile?.first_name, profile?.last_name].filter(Boolean).join(' ') || user.email || 'Gebruiker';
+
     return (
-        <SafeAreaView style={styles.container}>
-            <KeyboardAvoidingView
-                behavior={Platform.OS === "ios" ? "padding" : "height"}
-                style={{ flex: 1 }}
-            >
-                <ScrollView contentContainerStyle={styles.content}>
-                    <Text style={styles.title}>Profiel</Text>
+        <SafeAreaView style={styles.container} edges={['top']}>
+            <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.flex}>
+                <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+                    <View style={styles.hero}>
+                        <View style={styles.heroTop}>
+                            <RemoteImage
+                                uri={profile?.avatar_url || user.user_metadata?.avatar_url}
+                                label={displayName}
+                                size={76}
+                                fallbackIcon="person-outline"
+                            />
+                            <View style={styles.heroInfo}>
+                                <Text style={styles.heroTitle}>{displayName}</Text>
+                                <Text style={styles.heroSubtitle}>{user.email}</Text>
+                            </View>
+                        </View>
+                        <View style={styles.heroMetaRow}>
+                            <View style={styles.heroMetaCard}>
+                                <Text style={styles.heroMetaValue}>{profile?.total_score || 0}</Text>
+                                <Text style={styles.heroMetaLabel}>Punten</Text>
+                            </View>
+                            <View style={styles.heroMetaCard}>
+                                <Text style={styles.heroMetaValue}>{badges.length}</Text>
+                                <Text style={styles.heroMetaLabel}>Badges</Text>
+                            </View>
+                        </View>
+                    </View>
 
                     <View style={styles.section}>
-                        <AvatarUpload onImageSelected={handleAvatarUpdate} />
-                        <Text style={styles.email}>{user?.email}</Text>
-
-                        {badges.length > 0 && (
-                            <View style={styles.badgesContainer}>
-                                <Text style={styles.sectionTitle}>Jouw Badges</Text>
-                                <View style={styles.badgesGrid}>
-                                    {badges.map((userBadge) => (
-                                        <View key={userBadge.id} style={styles.badgeItem}>
-                                            <Text style={styles.badgeIcon}>{userBadge.badge?.icon}</Text>
-                                            <Text style={styles.badgeName}>{userBadge.badge?.name}</Text>
-                                            <Text style={styles.badgeDescription}>{userBadge.badge?.description}</Text>
-                                        </View>
-                                    ))}
-                                </View>
-                            </View>
-                        )}
+                        <Text style={styles.sectionTitle}>Profielfoto</Text>
+                        <AvatarUpload
+                            onImageSelected={handleAvatarUpdate}
+                            currentUri={profile?.avatar_url || user.user_metadata?.avatar_url}
+                            label={displayName}
+                        />
                     </View>
 
                     <View style={styles.section}>
                         <Text style={styles.sectionTitle}>Gegevens</Text>
+                        <Input label="Nickname" value={nickname} onChangeText={setNickname} />
                         <Input
-                            label="Nickname"
-                            value={nickname}
-                            onChangeText={setNickname}
-                        />
-                        <Input
-                            label="Nieuw Wachtwoord (Optioneel)"
+                            label="Nieuw wachtwoord"
                             secureTextEntry
                             value={password}
                             onChangeText={setPassword}
+                            hint="Laat leeg als je je wachtwoord niet wilt wijzigen."
                         />
-                        <Button
-                            title="Opslaan"
-                            onPress={handleUpdateProfile}
-                            loading={loading}
-                        />
+                        <Button title="Profiel opslaan" onPress={handleUpdateProfile} loading={loading} />
                     </View>
 
                     <View style={styles.section}>
                         <Text style={styles.sectionTitle}>Instellingen</Text>
-
                         <View style={styles.settingRow}>
                             <Text style={styles.settingText}>Geluid</Text>
-                            <Switch
-                                value={soundEnabled}
-                                onValueChange={setSoundEnabled}
-                                trackColor={{ false: theme.colors.border, true: theme.colors.primary }}
-                            />
+                            <Switch value={soundEnabled} onValueChange={setSoundEnabled} trackColor={{ true: theme.colors.primary }} />
                         </View>
                         <View style={styles.settingRow}>
                             <Text style={styles.settingText}>Trillingen</Text>
-                            <Switch
-                                value={vibrationEnabled}
-                                onValueChange={setVibrationEnabled}
-                                trackColor={{ false: theme.colors.border, true: theme.colors.primary }}
-                            />
+                            <Switch value={vibrationEnabled} onValueChange={setVibrationEnabled} trackColor={{ true: theme.colors.primary }} />
                         </View>
                         <View style={styles.settingRow}>
-                            <Text style={styles.settingText}>Meldingen (Dagelijks 18:00)</Text>
+                            <Text style={styles.settingText}>Dagelijkse melding 18:00</Text>
                             <Switch
                                 value={notificationEnabled}
                                 onValueChange={handleNotificationToggle}
-                                trackColor={{ false: theme.colors.border, true: theme.colors.primary }}
+                                trackColor={{ true: theme.colors.primary }}
                             />
                         </View>
                     </View>
 
-                    <Button
-                        title="Uitloggen"
-                        onPress={signOut}
-                        variant="outline"
-                        style={styles.logoutButton}
-                    />
+                    <View style={styles.section}>
+                        <Text style={styles.sectionTitle}>Badges</Text>
+                        {badges.length ? (
+                            <View style={styles.badgeGrid}>
+                                {badges.map((userBadge) => (
+                                    <View key={userBadge.id} style={styles.badgeCard}>
+                                        <Text style={styles.badgeIcon}>{userBadge.badge?.icon || '🏅'}</Text>
+                                        <Text style={styles.badgeName}>{userBadge.badge?.name || 'Badge'}</Text>
+                                        <Text style={styles.badgeDescription}>
+                                            {userBadge.badge?.description || 'Geen beschrijving beschikbaar'}
+                                        </Text>
+                                    </View>
+                                ))}
+                            </View>
+                        ) : (
+                            <Text style={styles.badgeEmpty}>Verdien je eerste badge door een quiz af te werken.</Text>
+                        )}
+                    </View>
+
+                    <Button title="Uitloggen" onPress={signOut} variant="outline" style={styles.logoutButton} />
                 </ScrollView>
             </KeyboardAvoidingView>
         </SafeAreaView>
@@ -194,34 +232,72 @@ export default function ProfileScreen() {
 }
 
 const styles = StyleSheet.create({
+    flex: {
+        flex: 1,
+    },
     container: {
         flex: 1,
         backgroundColor: theme.colors.background,
     },
     content: {
         padding: theme.spacing.l,
-        paddingBottom: theme.spacing.xxl,
+        paddingBottom: theme.spacing.xxxl,
     },
-    title: {
-        ...theme.typography.h1,
+    hero: {
+        backgroundColor: theme.colors.secondary,
+        borderRadius: theme.borderRadius.xl,
+        padding: theme.spacing.xl,
         marginBottom: theme.spacing.l,
-        color: theme.colors.primary,
+        ...theme.shadows.floating,
+    },
+    heroTop: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: theme.spacing.m,
+    },
+    heroInfo: {
+        flex: 1,
+    },
+    heroTitle: {
+        ...theme.typography.h2,
+        color: theme.colors.white,
+        marginBottom: 4,
+    },
+    heroSubtitle: {
+        ...theme.typography.body,
+        color: 'rgba(255,255,255,0.8)',
+    },
+    heroMetaRow: {
+        flexDirection: 'row',
+        gap: theme.spacing.s,
+        marginTop: theme.spacing.l,
+    },
+    heroMetaCard: {
+        flex: 1,
+        backgroundColor: 'rgba(255,255,255,0.1)',
+        borderRadius: theme.borderRadius.l,
+        padding: theme.spacing.m,
+    },
+    heroMetaValue: {
+        ...theme.typography.h3,
+        color: theme.colors.white,
+    },
+    heroMetaLabel: {
+        ...theme.typography.caption,
+        color: 'rgba(255,255,255,0.74)',
+        marginTop: 4,
     },
     section: {
-        marginBottom: theme.spacing.xl,
-        backgroundColor: theme.colors.card,
-        padding: theme.spacing.m,
-        borderRadius: theme.borderRadius.m,
+        backgroundColor: theme.colors.surface,
+        borderRadius: theme.borderRadius.xl,
+        padding: theme.spacing.l,
+        marginBottom: theme.spacing.l,
+        borderWidth: 1,
+        borderColor: theme.colors.border,
+        ...theme.shadows.card,
     },
     sectionTitle: {
-        ...theme.typography.h2,
-        fontSize: 18,
-        marginBottom: theme.spacing.m,
-        color: theme.colors.text,
-    },
-    email: {
-        textAlign: 'center',
-        color: theme.colors.textSecondary,
+        ...theme.typography.h3,
         marginBottom: theme.spacing.m,
     },
     settingRow: {
@@ -234,42 +310,35 @@ const styles = StyleSheet.create({
     },
     settingText: {
         ...theme.typography.body,
+        flex: 1,
+        paddingRight: theme.spacing.m,
     },
-    logoutButton: {
-        marginTop: theme.spacing.m,
-        borderColor: theme.colors.error,
-    },
-    badgesContainer: {
-        marginTop: theme.spacing.m,
-        alignItems: 'center',
-        width: '100%',
-    },
-    badgesGrid: {
+    badgeGrid: {
         flexDirection: 'row',
         flexWrap: 'wrap',
-        justifyContent: 'center',
-        gap: theme.spacing.m,
+        gap: theme.spacing.s,
     },
-    badgeItem: {
-        alignItems: 'center',
-        width: 100,
-        marginBottom: theme.spacing.s,
+    badgeCard: {
+        width: '48%',
+        backgroundColor: theme.colors.surfaceMuted,
+        borderRadius: theme.borderRadius.l,
+        padding: theme.spacing.m,
     },
     badgeIcon: {
-        fontSize: 32,
-        marginBottom: 4,
+        fontSize: 24,
+        marginBottom: theme.spacing.s,
     },
     badgeName: {
-        fontSize: 10,
-        textAlign: 'center',
-        color: theme.colors.text,
-        fontWeight: 'bold',
-        marginBottom: 2,
+        ...theme.typography.bodyStrong,
+        marginBottom: 4,
     },
     badgeDescription: {
-        fontSize: 10,
-        textAlign: 'center',
-        color: theme.colors.textSecondary,
-        lineHeight: 12,
+        ...theme.typography.caption,
+    },
+    badgeEmpty: {
+        ...theme.typography.body,
+    },
+    logoutButton: {
+        marginTop: theme.spacing.s,
     },
 });

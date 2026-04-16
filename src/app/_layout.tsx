@@ -8,7 +8,20 @@ import { StatusBar } from 'expo-status-bar';
 
 SplashScreen.preventAutoHideAsync();
 
-const queryClient = new QueryClient();
+const queryClient = new QueryClient({
+    defaultOptions: {
+        queries: {
+            staleTime: 1000 * 60,
+            gcTime: 1000 * 60 * 10,
+            retry: 1,
+            refetchOnReconnect: true,
+            refetchOnWindowFocus: false,
+        },
+        mutations: {
+            retry: 0,
+        },
+    },
+});
 
 const AuthGuard = () => {
     const { session, loading } = useAuth();
@@ -25,13 +38,12 @@ const AuthGuard = () => {
         } else if (session && inAuthGroup) {
             router.replace('/(app)/(tabs)');
         }
-    }, [session, loading, segments]);
+    }, [loading, router, segments, session]);
 
     return (
         <Stack screenOptions={{ headerShown: false }}>
             <Stack.Screen name="(auth)" options={{ headerShown: false }} />
             <Stack.Screen name="(app)" options={{ headerShown: false }} />
-
         </Stack>
     );
 };
@@ -46,7 +58,7 @@ export default function RootLayout() {
             <AuthProvider>
                 <SafeAreaProvider>
                     <AuthGuard />
-                    <StatusBar style="auto" />
+                    <StatusBar style="dark" />
                 </SafeAreaProvider>
             </AuthProvider>
         </QueryClientProvider>

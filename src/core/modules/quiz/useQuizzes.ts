@@ -2,8 +2,8 @@ import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@core/network/supabase/client';
 import { Quiz } from '@core/modules/database/types';
 
-export const useQuizzes = (subjectId: number) => {
-    return useQuery({
+export const useQuizzes = (subjectId: number) =>
+    useQuery({
         queryKey: ['quizzes', subjectId],
         queryFn: async () => {
             const { data, error } = await supabase
@@ -15,6 +15,5 @@ export const useQuizzes = (subjectId: number) => {
             if (error) throw error;
             return data as Quiz[];
         },
-        enabled: !!subjectId,
+        enabled: Number.isFinite(subjectId) && subjectId > 0,
     });
-};

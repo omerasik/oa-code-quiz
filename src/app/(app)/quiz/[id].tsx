@@ -1,23 +1,34 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, StyleSheet, ActivityIndicator, Alert, BackHandler, Modal, Pressable } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { Alert, BackHandler, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import * as Haptics from 'expo-haptics';
+import { useAudioPlayer } from 'expo-audio';
 import { supabase } from '@core/network/supabase/client';
 import { Question } from '@core/modules/database/types';
-import { theme } from '@style/theme';
-import QuestionCard from '@design/QuestionCard';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '@core/modules/auth/AuthContext';
-import { useAudioPlayer } from 'expo-audio';
-import * as Haptics from 'expo-haptics';
 import { badgeService } from '@core/services/badgeService';
-import { useLocalSearchParams, useRouter, Stack } from 'expo-router';
+import QuestionCard from '@design/QuestionCard';
+import StateView from '@design/StateView';
+import { theme } from '@style/theme';
+
+type AnswerLog = {
+    questionId: number;
+    correct: boolean;
+};
+
+type FeedbackState = {
+    visible: boolean;
+    correct: boolean;
+    correctAnswer: string;
+    scoreAfterAnswer: number;
+    answersAfterAnswer: AnswerLog[];
+};
 
 const fetchQuestions = async (quizId: number) => {
-    const { data, error } = await supabase
-        .from('questions')
-        .select('*')
-        .eq('quiz_id', quizId)
-        .order('id');
+    const { data, error } = await supabase.from('questions').select('*').eq('quiz_id', quizId).order('id');
     if (error) throw error;
     return data as Question[];
 };
@@ -33,148 +44,116 @@ export default function QuizScreen() {
     const [score, setScore] = useState(0);
     const [gameStatus, setGameStatus] = useState<'loading' | 'playing' | 'finished'>('loading');
     const [timeLeft, setTimeLeft] = useState(30);
-    const [answers, setAnswers] = useState<{ questionId: number, correct: boolean }[]>([]);
-    const [soundEnabled] = useState(true);
-    const [vibrationEnabled] = useState(true);
-    const [showFeedback, setShowFeedback] = useState(false);
-    const [lastAnswerCorrect, setLastAnswerCorrect] = useState(false);
-    const [correctAnswer, setCorrectAnswer] = useState('');
-    const [startTime] = useState<number>(Date.now());
-    const [currentSound, setCurrentSound] = useState<any>(null);
+    const [answers, setAnswers] = useState<AnswerLog[]>([]);
+    const [feedbackState, setFeedbackState] = useState<FeedbackState>({
+        visible: false,
+        correct: false,
+        correctAnswer: '',
+        scoreAfterAnswer: 0,
+        answersAfterAnswer: [],
+    });
+    const [startTime] = useState(Date.now());
 
     const successPlayer = useAudioPlayer(require('../../../../assets/sounds/success.mp3'));
     const errorPlayer = useAudioPlayer(require('../../../../assets/sounds/error.mp3'));
 
-    const playSound = useCallback((isCorrect: boolean) => {
-        if (!soundEnabled) return;
-
-        try {
-            if (currentSound) {
-                currentSound.pause();
-            }
-
-            const player = isCorrect ? successPlayer : errorPlayer;
-            player.seekTo(0);
-            player.play();
-            setCurrentSound(player);
-        } catch (e) {
-        }
-    }, [soundEnabled, successPlayer, errorPlayer, currentSound]);
-
-    const triggerHaptic = async (isCorrect: boolean) => {
-        if (!vibrationEnabled) return;
-
-        if (isCorrect) {
-            await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-        } else {
-            await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-        }
-    };
-
-    const { data: questions, isLoading, error } = useQuery({
+    const questionsQuery = useQuery({
         queryKey: ['questions', quizId],
         queryFn: () => fetchQuestions(quizId),
+        enabled: quizId > 0,
     });
 
     useEffect(() => {
-        let interval: NodeJS.Timeout;
-        if (gameStatus === 'playing' && timeLeft > 0) {
-            interval = setInterval(() => {
-                setTimeLeft((prev) => prev - 1);
-            }, 1000);
-        } else if (timeLeft === 0 && gameStatus === 'playing') {
-            handleAnswerTimeOut();
+        if (questionsQuery.data && questionsQuery.data.length > 0 && gameStatus === 'loading') {
+            setGameStatus('playing');
+            setTimeLeft(questionsQuery.data[0].time_limit_seconds || 30);
         }
-        return () => clearInterval(interval);
-    }, [timeLeft, gameStatus]);
+
+        if (questionsQuery.data && questionsQuery.data.length === 0 && gameStatus === 'loading') {
+            Alert.alert('Geen vragen gevonden', 'Deze quiz bevat nog geen vragen.', [{ text: 'Terug', onPress: () => router.back() }]);
+        }
+    }, [gameStatus, questionsQuery.data, router]);
 
     useEffect(() => {
-        if (questions && questions.length > 0 && gameStatus === 'loading') {
-            setGameStatus('playing');
-            setTimeLeft(questions[0].time_limit_seconds || 30);
-        } else if (questions && questions.length === 0 && gameStatus === 'loading') {
-            Alert.alert("Oeps", "Geen vragen gevonden voor deze quiz.", [
-                { text: "Terug", onPress: () => router.back() }
-            ]);
+        if (gameStatus !== 'playing') return;
+        if (timeLeft <= 0) {
+            void handleAnswer(null);
+            return;
         }
-    }, [questions, gameStatus]);
+
+        const interval = setInterval(() => setTimeLeft((previous) => previous - 1), 1000);
+        return () => clearInterval(interval);
+    }, [gameStatus, timeLeft]);
 
     useEffect(() => {
         const backAction = () => {
-            Alert.alert("Quiz Stoppen?", "Je voortgang gaat verloren!", [
-                { text: "Verder Spelen", onPress: () => null, style: "cancel" },
-                { text: "Stoppen", onPress: () => router.back() }
+            Alert.alert('Quiz verlaten?', 'Je huidige voortgang gaat verloren als je nu teruggaat.', [
+                { text: 'Blijven', style: 'cancel' },
+                { text: 'Verlaten', style: 'destructive', onPress: () => router.back() },
             ]);
             return true;
         };
-        const backHandler = BackHandler.addEventListener("hardwareBackPress", backAction);
-        return () => backHandler.remove();
-    }, []);
 
-    const handleAnswerTimeOut = () => {
-        handleAnswer(null);
+        const backHandler = BackHandler.addEventListener('hardwareBackPress', backAction);
+        return () => backHandler.remove();
+    }, [router]);
+
+    const playFeedback = async (correct: boolean) => {
+        try {
+            const player = correct ? successPlayer : errorPlayer;
+            player.seekTo(0);
+            player.play();
+        } catch (_error) {
+            // Non-blocking feedback.
+        }
+
+        await Haptics.notificationAsync(
+            correct ? Haptics.NotificationFeedbackType.Success : Haptics.NotificationFeedbackType.Error
+        );
     };
 
     const handleAnswer = async (givenAnswer: string | null) => {
+        const questions = questionsQuery.data;
         if (!questions) return;
 
-        const currentQ = questions[currentQuestionIndex];
-        let isCorrect = false;
+        const currentQuestion = questions[currentQuestionIndex];
+        const normalizedGivenAnswer = givenAnswer?.trim();
+        const isCorrect = normalizedGivenAnswer
+            ? currentQuestion.type === 'multiple_choice'
+                ? normalizedGivenAnswer === currentQuestion.correct_answer
+                : normalizedGivenAnswer.toLowerCase() === currentQuestion.correct_answer.toLowerCase().trim()
+            : false;
 
-        if (givenAnswer) {
-            if (currentQ.type === 'multiple_choice') {
-                isCorrect = givenAnswer === currentQ.correct_answer;
-            } else {
-                isCorrect = givenAnswer.toLowerCase().trim() === currentQ.correct_answer.toLowerCase().trim();
-            }
-        }
+        const earnedPoints = isCorrect ? 10 : 0;
+        const nextScore = score + earnedPoints;
+        const nextAnswers = [...answers, { questionId: currentQuestion.id, correct: isCorrect }];
 
-        let points = 0;
-        if (isCorrect) {
-            points = 10;
-            setScore(prev => prev + points);
-        }
-
-        playSound(isCorrect);
-        triggerHaptic(isCorrect);
+        setScore(nextScore);
+        setAnswers(nextAnswers);
+        await playFeedback(isCorrect);
 
         if (user) {
-            const timeTaken = (currentQ.time_limit_seconds || 30) - timeLeft;
-            try {
-                await supabase.from('user_question_answers').insert({
-                    user_id: user.id,
-                    question_id: currentQ.id,
-                    quiz_id: quizId,
-                    selected_answer: givenAnswer || 'Geen antwoord (tijd op)',
-                    is_correct: isCorrect,
-                    time_taken_seconds: timeTaken,
-                });
-            } catch (e) {
-            }
+            const timeTaken = Math.max((currentQuestion.time_limit_seconds || 30) - timeLeft, 0);
+            await supabase.from('user_question_answers').insert({
+                user_id: user.id,
+                question_id: currentQuestion.id,
+                quiz_id: quizId,
+                selected_answer: normalizedGivenAnswer || 'Geen antwoord',
+                is_correct: isCorrect,
+                time_taken_seconds: timeTaken,
+            });
         }
 
-        const newAnswers = [...answers, { questionId: currentQ.id, correct: isCorrect }];
-        setAnswers(newAnswers);
-
-        setLastAnswerCorrect(isCorrect);
-        setCorrectAnswer(currentQ.correct_answer);
-        setShowFeedback(true);
+        setFeedbackState({
+            visible: true,
+            correct: isCorrect,
+            correctAnswer: currentQuestion.correct_answer,
+            scoreAfterAnswer: nextScore,
+            answersAfterAnswer: nextAnswers,
+        });
     };
 
-    const proceedToNextQuestion = () => {
-        setShowFeedback(false);
-
-        if (!questions) return;
-
-        if (currentQuestionIndex < questions.length - 1) {
-            setCurrentQuestionIndex(prev => prev + 1);
-            setTimeLeft(questions[currentQuestionIndex + 1].time_limit_seconds || 30);
-        } else {
-            finishQuiz(score, [...answers, { questionId: questions[currentQuestionIndex].id, correct: lastAnswerCorrect }]);
-        }
-    };
-
-    const finishQuiz = async (finalScore: number, finalAnswers: any[]) => {
+    const finishQuiz = async (finalScore: number, finalAnswers: AnswerLog[]) => {
         setGameStatus('finished');
 
         try {
@@ -183,107 +162,119 @@ export default function QuizScreen() {
                     user_id: user.id,
                     quiz_id: quizId,
                     score: finalScore,
-                    max_score: questions?.length ? questions.length * 10 : 100,
-                    is_completed: true
+                    max_score: questionsQuery.data?.length ? questionsQuery.data.length * 10 : 100,
+                    is_completed: true,
                 });
-
-
 
                 const timeSpentSeconds = (Date.now() - startTime) / 1000;
                 const newBadges = await badgeService.checkAndAwardBadges(
                     user.id,
                     quizId,
                     finalScore,
-                    questions?.length ? questions.length * 10 : 100,
+                    questionsQuery.data?.length ? questionsQuery.data.length * 10 : 100,
                     timeSpentSeconds
                 );
 
-                if (newBadges.length > 0) {
-                    Alert.alert('Gefeliciteerd!', `Je hebt nieuwe badges verdiend:\n${newBadges.join('\n')}`);
+                if (newBadges.length) {
+                    Alert.alert('Nieuwe badges verdiend', newBadges.join('\n'));
                 }
             }
-        } catch (e) {
+        } catch (_error) {
+            // Navigatie gaat verder, ook als opslaan faalt.
         }
 
         router.replace({
             pathname: '/(app)/quiz/result',
             params: {
                 score: finalScore.toString(),
-                totalQuestions: (questions?.length || 0).toString(),
-                correctCount: finalAnswers.filter((a: any) => a.correct).length.toString(),
-                quizTitle: quizTitle
-            }
+                totalQuestions: (questionsQuery.data?.length || 0).toString(),
+                correctCount: finalAnswers.filter((answer) => answer.correct).length.toString(),
+                quizTitle,
+            },
         });
     };
 
-    if (isLoading || gameStatus === 'loading') {
+    const proceedToNextQuestion = async () => {
+        const questions = questionsQuery.data;
+        if (!questions) return;
+
+        const { scoreAfterAnswer, answersAfterAnswer } = feedbackState;
+        setFeedbackState((current) => ({ ...current, visible: false }));
+
+        if (currentQuestionIndex < questions.length - 1) {
+            const nextIndex = currentQuestionIndex + 1;
+            setCurrentQuestionIndex(nextIndex);
+            setTimeLeft(questions[nextIndex].time_limit_seconds || 30);
+            return;
+        }
+
+        await finishQuiz(scoreAfterAnswer, answersAfterAnswer);
+    };
+
+    if (questionsQuery.isLoading || gameStatus === 'loading') {
+        return <StateView title="Quiz laden" message="Vragen worden klaargezet." loading />;
+    }
+
+    if (questionsQuery.error || !questionsQuery.data?.length) {
         return (
-            <View style={styles.center}>
-                <ActivityIndicator size="large" color={theme.colors.primary} />
-            </View>
+            <StateView
+                title="Quiz niet beschikbaar"
+                message="De quizvragen konden niet geladen worden."
+                actionLabel="Terug"
+                onAction={() => router.back()}
+            />
         );
     }
 
-    if (error) return <Text>Error loading questions</Text>;
+    const currentQuestion = questionsQuery.data[currentQuestionIndex];
+    const progressPercent = ((currentQuestionIndex + 1) / questionsQuery.data.length) * 100;
 
     return (
         <SafeAreaView style={styles.container}>
             <Stack.Screen options={{ headerShown: false }} />
+
             <View style={styles.header}>
-                <Text style={styles.headerTitle}>{quizTitle}</Text>
-                <Text style={styles.score}>Score: {score}</Text>
+                <View style={styles.headerCopy}>
+                    <Text style={styles.headerTitle} numberOfLines={1}>
+                        {quizTitle}
+                    </Text>
+                    <Text style={styles.headerSubtitle}>
+                        Vraag {currentQuestionIndex + 1} van {questionsQuery.data.length}
+                    </Text>
+                </View>
+                <View style={styles.scoreBadge}>
+                    <Text style={styles.scoreValue}>{score}</Text>
+                    <Text style={styles.scoreLabel}>score</Text>
+                </View>
             </View>
 
-            <View style={styles.progressContainer}>
-                <View style={[styles.progressBar, { width: `${((currentQuestionIndex + 1) / (questions?.length || 1)) * 100}%` }]} />
+            <View style={styles.progressTrack}>
+                <View style={[styles.progressFill, { width: `${progressPercent}%` }]} />
             </View>
 
-            {questions && questions[currentQuestionIndex] && (
-                <QuestionCard
-                    question={questions[currentQuestionIndex]}
-                    onAnswer={handleAnswer}
-                    timeRemaining={timeLeft}
-                />
-            )}
+            <QuestionCard question={currentQuestion} onAnswer={handleAnswer} timeRemaining={timeLeft} />
 
-            <Modal
-                visible={showFeedback}
-                transparent={true}
-                animationType="fade"
-            >
-                <View style={styles.feedbackOverlay}>
-                    <View
-                        style={[
-                            styles.feedbackCard,
-                            lastAnswerCorrect ? styles.feedbackCorrect : styles.feedbackWrong
-                        ]}
-                    >
-                        <View>
-                            <Text style={styles.feedbackIcon}>
-                                {lastAnswerCorrect ? '✅' : '❌'}
-                            </Text>
+            <Modal visible={feedbackState.visible} transparent animationType="fade">
+                <View style={styles.modalOverlay}>
+                    <View style={[styles.feedbackCard, feedbackState.correct ? styles.feedbackCardSuccess : styles.feedbackCardError]}>
+                        <View style={[styles.feedbackIconWrap, feedbackState.correct ? styles.feedbackIconWrapSuccess : styles.feedbackIconWrapError]}>
+                            <Ionicons
+                                name={feedbackState.correct ? 'checkmark-circle' : 'close-circle'}
+                                size={48}
+                                color={feedbackState.correct ? theme.colors.success : theme.colors.error}
+                            />
                         </View>
-                        <Text style={styles.feedbackTitle}>
-                            {lastAnswerCorrect ? 'Correct!' : 'Helaas, fout!'}
+                        <Text style={styles.feedbackTitle}>{feedbackState.correct ? 'Correct antwoord' : 'Niet helemaal juist'}</Text>
+                        <Text style={styles.feedbackText}>
+                            {feedbackState.correct
+                                ? 'Mooi, deze vraag heb je correct afgewerkt.'
+                                : `Juiste antwoord: ${feedbackState.correctAnswer}`}
                         </Text>
-                        {!lastAnswerCorrect && (
-                            <View>
-                                <View style={styles.correctAnswerContainer}>
-                                    <Text style={styles.correctAnswerLabel}>Het juiste antwoord was:</Text>
-                                    <Text style={styles.correctAnswerText}>{correctAnswer}</Text>
-                                </View>
-                            </View>
-                        )}
-                        <View>
-                            <Pressable
-                                style={styles.feedbackButton}
-                                onPress={proceedToNextQuestion}
-                            >
-                                <Text style={styles.feedbackButtonText}>
-                                    {currentQuestionIndex < (questions?.length || 1) - 1 ? 'Volgende Vraag' : 'Bekijk Resultaat'}
-                                </Text>
-                            </Pressable>
-                        </View>
+                        <Pressable style={styles.feedbackButton} onPress={proceedToNextQuestion}>
+                            <Text style={styles.feedbackButtonText}>
+                                {currentQuestionIndex < questionsQuery.data.length - 1 ? 'Volgende vraag' : 'Resultaat bekijken'}
+                            </Text>
+                        </Pressable>
                     </View>
                 </View>
             </Modal>
@@ -296,94 +287,104 @@ const styles = StyleSheet.create({
         flex: 1,
         backgroundColor: theme.colors.background,
     },
-    center: {
-        flex: 1,
-        justifyContent: 'center',
-        alignItems: 'center',
-    },
     header: {
-        padding: theme.spacing.m,
+        paddingHorizontal: theme.spacing.l,
+        paddingTop: theme.spacing.m,
+        paddingBottom: theme.spacing.m,
         flexDirection: 'row',
-        justifyContent: 'space-between',
         alignItems: 'center',
-        backgroundColor: theme.colors.card,
+        gap: theme.spacing.m,
+    },
+    headerCopy: {
+        flex: 1,
     },
     headerTitle: {
-        ...theme.typography.h3,
-        fontSize: 18,
+        ...theme.typography.h2,
     },
-    score: {
-        ...theme.typography.h3,
-        color: theme.colors.primary,
+    headerSubtitle: {
+        ...theme.typography.caption,
+        marginTop: 4,
     },
-    progressContainer: {
-        height: 6,
-        backgroundColor: theme.colors.border,
-        width: '100%',
-    },
-    progressBar: {
-        height: '100%',
-        backgroundColor: theme.colors.primaryLight,
-    },
-    feedbackOverlay: {
-        flex: 1,
-        backgroundColor: 'rgba(0, 0, 0, 0.7)',
-        justifyContent: 'center',
+    scoreBadge: {
+        minWidth: 82,
+        paddingHorizontal: 12,
+        paddingVertical: 10,
+        borderRadius: theme.borderRadius.l,
+        backgroundColor: theme.colors.secondary,
         alignItems: 'center',
+    },
+    scoreValue: {
+        ...theme.typography.h3,
+        color: theme.colors.white,
+    },
+    scoreLabel: {
+        ...theme.typography.caption,
+        color: 'rgba(255,255,255,0.8)',
+    },
+    progressTrack: {
+        height: 8,
+        marginHorizontal: theme.spacing.l,
+        borderRadius: theme.borderRadius.pill,
+        backgroundColor: theme.colors.surfaceStrong,
+        overflow: 'hidden',
+    },
+    progressFill: {
+        height: '100%',
+        backgroundColor: theme.colors.primary,
+        borderRadius: theme.borderRadius.pill,
+    },
+    modalOverlay: {
+        flex: 1,
+        backgroundColor: theme.colors.overlay,
+        alignItems: 'center',
+        justifyContent: 'center',
         padding: theme.spacing.l,
     },
     feedbackCard: {
-        backgroundColor: theme.colors.card,
-        borderRadius: theme.borderRadius.xl,
-        padding: theme.spacing.xl,
-        alignItems: 'center',
         width: '100%',
-        maxWidth: 320,
+        maxWidth: 360,
+        borderRadius: theme.borderRadius.xl,
+        backgroundColor: theme.colors.surface,
+        padding: theme.spacing.xl,
+        borderWidth: 1,
+        ...theme.shadows.floating,
     },
-    feedbackCorrect: {
-        borderWidth: 3,
-        borderColor: theme.colors.success,
+    feedbackCardSuccess: {
+        borderColor: theme.colors.successSoft,
     },
-    feedbackWrong: {
-        borderWidth: 3,
-        borderColor: theme.colors.error,
+    feedbackCardError: {
+        borderColor: theme.colors.errorSoft,
     },
-    feedbackIcon: {
-        fontSize: 64,
+    feedbackIconWrap: {
+        width: 72,
+        height: 72,
+        borderRadius: 36,
+        alignItems: 'center',
+        justifyContent: 'center',
         marginBottom: theme.spacing.m,
+    },
+    feedbackIconWrapSuccess: {
+        backgroundColor: theme.colors.successSoft,
+    },
+    feedbackIconWrapError: {
+        backgroundColor: theme.colors.errorSoft,
     },
     feedbackTitle: {
         ...theme.typography.h2,
-        marginBottom: theme.spacing.m,
+        marginBottom: theme.spacing.s,
     },
-    correctAnswerContainer: {
-        backgroundColor: theme.colors.background,
-        padding: theme.spacing.m,
-        borderRadius: theme.borderRadius.m,
+    feedbackText: {
+        ...theme.typography.body,
         marginBottom: theme.spacing.l,
-        width: '100%',
-    },
-    correctAnswerLabel: {
-        ...theme.typography.caption,
-        marginBottom: theme.spacing.xs,
-        textAlign: 'center',
-    },
-    correctAnswerText: {
-        ...theme.typography.h3,
-        color: theme.colors.success,
-        textAlign: 'center',
     },
     feedbackButton: {
-        backgroundColor: theme.colors.primary,
-        paddingHorizontal: theme.spacing.xl,
-        paddingVertical: theme.spacing.m,
-        borderRadius: theme.borderRadius.m,
-        width: '100%',
+        minHeight: 52,
+        borderRadius: theme.borderRadius.pill,
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: theme.colors.secondary,
     },
     feedbackButtonText: {
-        color: '#ffffff',
-        fontWeight: '700',
-        fontSize: 16,
-        textAlign: 'center',
+        ...theme.typography.button,
     },
 });

@@ -1,13 +1,14 @@
 import React from 'react';
-import { View, Text, StyleSheet, ScrollView, ActivityIndicator } from 'react-native';
-import { useLocalSearchParams, useRouter, Stack } from 'expo-router';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { theme } from '@style/theme';
-import { supabase } from '@core/network/supabase/client';
+import { FlatList, StyleSheet, Text, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
-import { useAuth } from '@core/modules/auth/AuthContext';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { supabase } from '@core/network/supabase/client';
+import { useAuth } from '@core/modules/auth/AuthContext';
 import Button from '@design/Button';
+import StateView from '@design/StateView';
+import { theme } from '@style/theme';
 
 export default function QuizReviewScreen() {
     const { id, title } = useLocalSearchParams();
@@ -16,59 +17,62 @@ export default function QuizReviewScreen() {
     const router = useRouter();
     const { user } = useAuth();
 
-    const { data: reviewData, isLoading, error } = useQuery({
+    const reviewQuery = useQuery({
         queryKey: ['quiz-review', quizId, user?.id],
         queryFn: async () => {
             if (!user) return null;
 
-            const { data: questions, error: qError } = await supabase
-                .from('questions')
-                .select('*')
-                .eq('quiz_id', quizId)
-                .order('id');
+            const [{ data: questions, error: questionsError }, { data: userAnswers, error: answersError }, { data: attempt, error: attemptError }] =
+                await Promise.all([
+                    supabase.from('questions').select('*').eq('quiz_id', quizId).order('id'),
+                    supabase
+                        .from('user_question_answers')
+                        .select('*')
+                        .eq('quiz_id', quizId)
+                        .eq('user_id', user.id)
+                        .order('created_at', { ascending: false }),
+                    supabase
+                        .from('user_quiz_attempts')
+                        .select('score, max_score, created_at')
+                        .eq('quiz_id', quizId)
+                        .eq('user_id', user.id)
+                        .eq('is_completed', true)
+                        .order('created_at', { ascending: false })
+                        .limit(1)
+                        .maybeSingle(),
+                ]);
 
-            if (qError) throw qError;
+            if (questionsError) throw questionsError;
+            if (answersError) throw answersError;
+            if (attemptError) throw attemptError;
 
-            const { data: userAnswers, error: aError } = await supabase
-                .from('user_question_answers')
-                .select('*')
-                .eq('quiz_id', quizId)
-                .eq('user_id', user.id);
-
-            if (aError) throw aError;
-
-            const { data: attempt, error: sError } = await supabase
-                .from('user_quiz_attempts')
-                .select('score, max_score')
-                .eq('quiz_id', quizId)
-                .eq('user_id', user.id)
-                .eq('is_completed', true)
-                .single();
+            const latestAnswers = (userAnswers || []).reduce<Record<number, any>>((acc, answer) => {
+                if (!acc[answer.question_id]) acc[answer.question_id] = answer;
+                return acc;
+            }, {});
 
             return {
                 questions: questions || [],
-                answers: userAnswers || [],
+                answersByQuestion: latestAnswers,
                 score: attempt?.score || 0,
-                maxScore: attempt?.max_score || 0
+                maxScore: attempt?.max_score || 0,
             };
         },
-        enabled: !!user,
+        enabled: !!user && quizId > 0,
     });
 
-    if (isLoading) {
-        return (
-            <View style={styles.center}>
-                <ActivityIndicator size="large" color={theme.colors.primary} />
-            </View>
-        );
+    if (reviewQuery.isLoading) {
+        return <StateView title="Review laden" message="We verzamelen je antwoorden en score." loading />;
     }
 
-    if (error || !reviewData) {
+    if (reviewQuery.error || !reviewQuery.data) {
         return (
-            <View style={styles.center}>
-                <Text>Er is een fout opgetreden bij het laden van de review.</Text>
-                <Button title="Terug" onPress={() => router.back()} style={{ marginTop: 20 }} />
-            </View>
+            <StateView
+                title="Review niet beschikbaar"
+                message="Deze quiz kon niet gereviewd worden."
+                actionLabel="Terug"
+                onAction={() => router.back()}
+            />
         );
     }
 
@@ -76,58 +80,56 @@ export default function QuizReviewScreen() {
         <SafeAreaView style={styles.container} edges={['bottom', 'left', 'right']}>
             <Stack.Screen options={{ title: 'Review', headerBackTitle: '' }} />
 
-            <View style={styles.header}>
-                <Text style={styles.title}>{quizTitle}</Text>
-                <Text style={styles.scoreBadge}>Score: {reviewData.score}/{reviewData.maxScore}</Text>
-            </View>
-
-            <ScrollView contentContainerStyle={styles.content}>
-                {reviewData.questions.map((q, index) => {
-                    const userAnswer = reviewData.answers.find(a => a.question_id === q.id);
-                    const isCorrect = userAnswer?.is_correct;
-                    const selected = userAnswer?.selected_answer;
+            <FlatList
+                data={reviewQuery.data.questions}
+                keyExtractor={(item) => item.id.toString()}
+                contentContainerStyle={styles.content}
+                ListHeaderComponent={
+                    <View style={styles.hero}>
+                        <Text style={styles.eyebrow}>Quiz review</Text>
+                        <Text style={styles.title}>{quizTitle}</Text>
+                        <Text style={styles.subtitle}>
+                            Score: {reviewQuery.data.score}/{reviewQuery.data.maxScore}
+                        </Text>
+                    </View>
+                }
+                renderItem={({ item, index }) => {
+                    const answer = reviewQuery.data?.answersByQuestion[item.id];
+                    const isCorrect = !!answer?.is_correct;
+                    const selected = answer?.selected_answer || 'Geen antwoord';
 
                     return (
-                        <View key={q.id} style={styles.questionCard}>
-                            <View style={styles.questionHeader}>
+                        <View style={styles.card}>
+                            <View style={styles.cardHeader}>
                                 <Text style={styles.questionIndex}>Vraag {index + 1}</Text>
                                 <Ionicons
-                                    name={isCorrect ? "checkmark-circle" : "close-circle"}
-                                    size={24}
+                                    name={isCorrect ? 'checkmark-circle' : 'close-circle'}
+                                    size={22}
                                     color={isCorrect ? theme.colors.success : theme.colors.error}
                                 />
                             </View>
 
-                            <Text style={styles.questionText}>{q.question_text}</Text>
+                            <Text style={styles.questionText}>{item.question_text}</Text>
 
-                            <View style={styles.answerSection}>
-                                <Text style={styles.label}>Jouw antwoord:</Text>
-                                <Text style={[
-                                    styles.answerText,
-                                    isCorrect ? styles.textSuccess : styles.textError
-                                ]}>
-                                    {selected || 'Geen antwoord'}
+                            <View style={styles.answerBox}>
+                                <Text style={styles.answerLabel}>Jouw antwoord</Text>
+                                <Text style={[styles.answerValue, isCorrect ? styles.answerValueSuccess : styles.answerValueError]}>
+                                    {selected}
                                 </Text>
 
-                                {!isCorrect && (
+                                {!isCorrect ? (
                                     <>
-                                        <Text style={[styles.label, { marginTop: 10 }]}>Juiste antwoord:</Text>
-                                        <Text style={[styles.answerText, styles.textSuccess]}>
-                                            {q.correct_answer}
-                                        </Text>
+                                        <Text style={[styles.answerLabel, styles.answerLabelSpacing]}>Juiste antwoord</Text>
+                                        <Text style={[styles.answerValue, styles.answerValueSuccess]}>{item.correct_answer}</Text>
                                     </>
-                                )}
+                                ) : null}
                             </View>
                         </View>
                     );
-                })}
-
-                <Button
-                    title="Terug"
-                    onPress={() => router.back()}
-                    style={{ marginTop: theme.spacing.xl, marginBottom: theme.spacing.xl }}
-                />
-            </ScrollView>
+                }}
+                ListFooterComponent={<Button title="Terug" onPress={() => router.back()} style={styles.footerButton} />}
+                showsVerticalScrollIndicator={false}
+            />
         </SafeAreaView>
     );
 }
@@ -137,41 +139,40 @@ const styles = StyleSheet.create({
         flex: 1,
         backgroundColor: theme.colors.background,
     },
-    center: {
-        flex: 1,
-        justifyContent: 'center',
-        alignItems: 'center',
-    },
-    header: {
-        padding: theme.spacing.l,
-        backgroundColor: theme.colors.card,
-        borderBottomWidth: 1,
-        borderBottomColor: theme.colors.border,
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-    },
-    title: {
-        ...theme.typography.h3,
-        maxWidth: '70%',
-    },
-    scoreBadge: {
-        ...theme.typography.h3,
-        color: theme.colors.primary,
-        fontWeight: 'bold',
-    },
     content: {
         padding: theme.spacing.l,
+        paddingBottom: theme.spacing.xxxl,
     },
-    questionCard: {
-        backgroundColor: theme.colors.card,
+    hero: {
+        backgroundColor: theme.colors.surface,
+        borderRadius: theme.borderRadius.xl,
+        padding: theme.spacing.xl,
+        borderWidth: 1,
+        borderColor: theme.colors.border,
+        marginBottom: theme.spacing.l,
+        ...theme.shadows.card,
+    },
+    eyebrow: {
+        ...theme.typography.overline,
+        marginBottom: theme.spacing.s,
+    },
+    title: {
+        ...theme.typography.h2,
+        marginBottom: 4,
+    },
+    subtitle: {
+        ...theme.typography.body,
+    },
+    card: {
+        backgroundColor: theme.colors.surface,
         borderRadius: theme.borderRadius.l,
-        padding: theme.spacing.m,
+        padding: theme.spacing.l,
         marginBottom: theme.spacing.m,
         borderWidth: 1,
         borderColor: theme.colors.border,
+        ...theme.shadows.card,
     },
-    questionHeader: {
+    cardHeader: {
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'center',
@@ -179,31 +180,35 @@ const styles = StyleSheet.create({
     },
     questionIndex: {
         ...theme.typography.caption,
-        color: theme.colors.textSecondary,
-        textTransform: 'uppercase',
+        fontWeight: '700',
     },
     questionText: {
-        ...theme.typography.body,
-        fontWeight: '600',
+        ...theme.typography.bodyStrong,
         marginBottom: theme.spacing.m,
     },
-    answerSection: {
-        backgroundColor: theme.colors.background,
+    answerBox: {
+        backgroundColor: theme.colors.surfaceMuted,
+        borderRadius: theme.borderRadius.l,
         padding: theme.spacing.m,
-        borderRadius: theme.borderRadius.m,
     },
-    label: {
+    answerLabel: {
         ...theme.typography.caption,
-        marginBottom: 2,
+        fontWeight: '700',
     },
-    answerText: {
-        fontSize: 16,
-        fontWeight: '500',
+    answerLabelSpacing: {
+        marginTop: theme.spacing.m,
     },
-    textSuccess: {
+    answerValue: {
+        ...theme.typography.body,
+        marginTop: 4,
+    },
+    answerValueSuccess: {
         color: theme.colors.success,
     },
-    textError: {
+    answerValueError: {
         color: theme.colors.error,
-    }
+    },
+    footerButton: {
+        marginTop: theme.spacing.s,
+    },
 });
